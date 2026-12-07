@@ -31,6 +31,13 @@ import {
   renderBodyTrendChart,
   buildWeeklyReport,
 } from './analytics.js';
+import {
+  buildSmartBriefing,
+  computeCorrelationInsights,
+  getAdaptiveSuggestions,
+  getTaskTimeBadge,
+  sortTasksSmart,
+} from './smart.js';
 
 export function applyVisualSettings(settings) {
   const root = document.documentElement;
@@ -176,6 +183,8 @@ function renderTaskCard(task, state) {
 
   const statusTagClass = st.overdueDays > 0 ? 'tag-overdue' : 'tag-due';
   const cardExtraClass = `${isDone ? 'done' : ''} ${st.goalpostReached ? 'goalpost-hit' : ''} ${task.pinned ? 'pinned' : ''}`;
+  const todBadge = getTaskTimeBadge(task);
+  const todTag = todBadge ? `<span class="tag tag-tod" title="Learned typical time (~${todBadge.hour}:00)">${todBadge.icon} ${todBadge.label}</span>` : '';
 
   return `
     <div class="task-card ${cardExtraClass}">
@@ -198,7 +207,7 @@ function renderTaskCard(task, state) {
           <span class="tag ${diff.tagClass}">${diff.label}</span>
           <span class="tag tag-rec">${st.scheduleBadge}</span>
           <span class="tag ${statusTagClass}">${st.statusBadge}</span>
-          ${abTags}${skTags}
+          ${todTag}${abTags}${skTags}
         </div>
         ${goalpostHtml}
       </div>
@@ -209,7 +218,65 @@ function renderTaskCard(task, state) {
 export function renderApp(state, activeTrackerTab = 'today') {
   applyVisualSettings(state.settings);
 
-  // Persona Calendar Corner
+  // Smart Briefing Bar (Readiness + "What Breaks Tomorrow?" Radar + Adaptive Suggestions)
+  const briefingEl = document.getElementById('smart-briefing-bar');
+  if (briefingEl && state.setupCompleted) {
+    const { readiness, alerts } = buildSmartBriefing(state);
+    const adaptive = getAdaptiveSuggestions(state);
+    const rIcon = readiness.status === 'peak' ? '⚡' : readiness.status === 'good' ? '✦' : readiness.status === 'caution' ? '⚠' : '🛡';
+    const hasContent = alerts.length > 0 || adaptive.length > 0 || readiness.status !== 'good' || readiness.factors.length > 0;
+
+    if (hasContent) {
+      briefingEl.style.display = 'flex';
+      briefingEl.innerHTML = `
+        <div class="smart-briefing-top">
+          <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+            <span class="readiness-pill ${readiness.status}">${rIcon} READINESS ${readiness.score}% · ${escapeHtml(readiness.label.toUpperCase())}</span>
+            <span style="font-size:11.5px;color:var(--text-muted);">${escapeHtml(readiness.advice)}</span>
+          </div>
+          ${readiness.suggestSafeRoom ? `<button class="btn btn-sm btn-gold" id="btn-briefing-saferoom">🛡 Activate Safe Room</button>` : ''}
+        </div>
+        ${
+          alerts.length > 0
+            ? `<div class="briefing-alerts">${alerts
+                .slice(0, 4)
+                .map(a => `<span class="briefing-chip ${a.severity}">${a.icon} ${escapeHtml(a.text)}</span>`)
+                .join('')}</div>`
+            : ''
+        }
+        ${
+          adaptive.length > 0
+            ? adaptive
+                .map(
+                  s => `
+                  <div class="adaptive-row">
+                    <span><strong>${s.icon} ${escapeHtml(s.title)}:</strong> <span style="color:var(--text-muted);">${escapeHtml(s.desc)}</span></span>
+                    <div style="display:flex;gap:6px;">
+                      <button class="btn btn-sm btn-gold" data-apply-adaptive="${escapeHtml(s.id)}">${escapeHtml(s.cta)}</button>
+                      <button class="btn btn-sm" data-dismiss-adaptive="${escapeHtml(s.id)}">✕</button>
+                    </div>
+                  </div>`
+                )
+                .join('')
+            : ''
+        }
+      `;
+    } else {
+      briefingEl.style.display = 'none';
+    }
+  } else if (briefingEl) {
+    briefingEl.style.display = 'none';
+  }
+
+  // Smart Sort toggle visual state
+  const smartSortBtn = document.getElementById('btn-toggle-smart-sort');
+  if (smartSortBtn) {
+    const on = state.settings?.smartSortEnabled !== false;
+    smartSortBtn.classList.toggle('active', on);
+    smartSortBtn.textContent = on ? '🕒 Smart' : '⇅ Manual';
+  }
+
+  // Calendar Corner
   const now = new Date();
   const dayNames = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
   document.getElementById('cal-date').textContent = `${now.getMonth() + 1}/${now.getDate()}`;
@@ -522,18 +589,9 @@ export function renderApp(state, activeTrackerTab = 'today') {
     return true;
   });
 
-  // Sort: unchecked first, pinned Priority Top 3 first, then preserve user manual order!
-  filteredTasks.sort((a, b) => {
-    const sa = getTaskStatus(a);
-    const sb = getTaskStatus(b);
-    const da = a.recurrence === 'one_time' ? sa.completedOneTime : sa.doneToday;
-    const db = b.recurrence === 'one_time' ? sb.completedOneTime : sb.doneToday;
-    if (da !== db) return da ? 1 : -1;
-    const pa = a.pinned ? 1 : 0;
-    const pb = b.pinned ? 1 : 0;
-    if (pa !== pb) return pb - pa;
-    return 0;
-  });
+  // Sort: unchecked first, pinned Priority Top 3 first, then Time-of-Day Smart Sort (if enabled on Today tab) or manual order!
+  const useSmartSort = activeTrackerTab === 'today' && state.settings?.smartSortEnabled !== false;
+  filteredTasks = sortTasksSmart(filteredTasks, useSmartSort);
 
   if (filteredTasks.length === 0) {
     const msg =
@@ -695,6 +753,59 @@ export function renderStatsPage(state) {
 
   const rep = buildWeeklyReport(state, false);
   document.getElementById('stats-week-preview').innerHTML = renderReportMarkup(rep);
+
+  // Personal Records (PRs)
+  const prsEl = document.getElementById('stats-prs');
+  if (prsEl) {
+    const pr = state.personalRecords || {};
+    const prItems = [
+      { label: 'Best Steps Day', val: pr.bestSteps ? pr.bestSteps.value.toLocaleString() : '—', meta: pr.bestSteps?.date || 'Sync Health Connect' },
+      { label: 'Longest Run', val: pr.longestRunKm ? `${pr.longestRunKm.value} km` : '—', meta: pr.longestRunKm?.date || 'Log a 1km+ run' },
+      { label: 'Fastest Pace', val: pr.fastestPaceMinPerKm ? pr.fastestPaceMinPerKm.label : '—', meta: pr.fastestPaceMinPerKm?.date || 'Run 2km+ to track' },
+      { label: 'Longest Workout', val: pr.longestWorkoutMin ? `${pr.longestWorkoutMin.value}m` : '—', meta: pr.longestWorkoutMin?.title || 'Sync Hevy / Health' },
+      { label: 'Longest Focus', val: pr.longestFocusMin ? `${pr.longestFocusMin.value}m` : '—', meta: pr.longestFocusMin?.date || 'Complete Focus timer' },
+      { label: 'Best Single Day', val: pr.bestDayXp ? `+${pr.bestDayXp.value} XP` : '—', meta: pr.bestDayXp?.date || 'Keep grinding!' },
+      { label: 'Best Week', val: pr.bestWeekXp ? `+${pr.bestWeekXp.value} XP` : '—', meta: pr.bestWeekXp?.weekStart ? `Wk of ${pr.bestWeekXp.weekStart}` : 'Complete a week' },
+    ];
+    prsEl.innerHTML = `<div class="pr-grid">${prItems
+      .map(
+        p => `
+        <div class="pr-card">
+          <div class="pr-label">${p.label}</div>
+          <div class="pr-val">${escapeHtml(p.val)}</div>
+          <div class="pr-meta">${escapeHtml(p.meta)}</div>
+        </div>`
+      )
+      .join('')}</div>`;
+  }
+
+  // Smart Readiness & Correlation Insights
+  const insightsEl = document.getElementById('stats-insights');
+  if (insightsEl) {
+    const { readiness } = buildSmartBriefing(state);
+    const insights = computeCorrelationInsights(state);
+    const factorsText = readiness.factors.length > 0 ? readiness.factors.join(' · ') : 'Baseline readiness';
+    insightsEl.innerHTML = `
+      <div style="margin-bottom:10px;padding:9px 11px;background:var(--bg-input);border-left:3px solid var(--accent-gold);">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+          <span class="readiness-pill ${readiness.status}">⚡ READINESS ${readiness.score}% · ${escapeHtml(readiness.label.toUpperCase())}</span>
+          <span style="font-size:10.5px;color:var(--text-muted);font-family:monospace;">${escapeHtml(factorsText)}</span>
+        </div>
+        <div style="font-size:11.5px;color:var(--text-muted);margin-top:6px;">${escapeHtml(readiness.advice)}</div>
+      </div>
+      <div class="insight-list">
+        ${insights
+          .map(
+            ins => `
+            <div class="insight-card ${ins.tone || ''}">
+              <div class="insight-title">${ins.icon} ${escapeHtml(ins.title)}</div>
+              <div class="insight-text">${escapeHtml(ins.text)}</div>
+            </div>`
+          )
+          .join('')}
+      </div>
+    `;
+  }
 }
 
 export function renderReportMarkup(rep) {

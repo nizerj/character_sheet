@@ -56,6 +56,7 @@ export function createFreshState(keepSettings = null) {
     theme: 'p5-velvet',
     titleTrack: 'arcana',
     skillDisplay: 'moons',
+    smartSortEnabled: true,
     autoDecayEnabled: true,
     soundEnabled: true,
     reminderEnabled: false,
@@ -71,6 +72,7 @@ export function createFreshState(keepSettings = null) {
     backup: {
       email: '',
       driveClientId: '',
+      autoDriveSync: false,
       lastBackupAt: null,
     },
   };
@@ -110,6 +112,20 @@ export function createFreshState(keepSettings = null) {
     bosses: [],
     logs: [],
     bodyHistory: [],
+    sleepHistory: [],
+    personalRecords: {
+      bestSteps: null,
+      longestRunKm: null,
+      fastestPaceMinPerKm: null,
+      longestFocusMin: null,
+      longestWorkoutMin: null,
+      bestDayXp: null,
+      bestWeekXp: null,
+    },
+    smart: {
+      dismissedSuggestions: {},
+    },
+    lastModifiedAt: now,
     achievements: { unlocked: {} },
     stats: {
       currentStreak: 0,
@@ -186,6 +202,12 @@ export function normalizeState(parsed) {
     bosses: Array.isArray(parsed.bosses) ? parsed.bosses : [],
     logs: Array.isArray(parsed.logs) ? parsed.logs : [],
     bodyHistory: Array.isArray(parsed.bodyHistory) ? parsed.bodyHistory : [],
+    sleepHistory: Array.isArray(parsed.sleepHistory) ? parsed.sleepHistory : [],
+    personalRecords: { ...fresh.personalRecords, ...(parsed.personalRecords || {}) },
+    smart: {
+      dismissedSuggestions: { ...(parsed.smart?.dismissedSuggestions || {}) },
+    },
+    lastModifiedAt: parsed.lastModifiedAt || fresh.lastModifiedAt,
     achievements: {
       unlocked: { ...(parsed.achievements?.unlocked || {}) },
     },
@@ -214,7 +236,10 @@ export function loadState() {
   }
 }
 
-export function saveState(state) {
+export function saveState(state, { preserveTimestamp = false } = {}) {
+  if (!preserveTimestamp) {
+    state.lastModifiedAt = new Date().toISOString();
+  }
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
   } catch (err) {
@@ -568,6 +593,9 @@ export function completeTask(state, taskId) {
 
   if (!Array.isArray(task.completions)) task.completions = [];
   task.completions.push(today);
+  if (!Array.isArray(task.completionHours)) task.completionHours = [];
+  task.completionHours.push(new Date().getHours());
+  if (task.completionHours.length > 15) task.completionHours = task.completionHours.slice(-15);
 
   let result;
   let goalpostBonusTriggered = false;

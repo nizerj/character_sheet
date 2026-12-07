@@ -57,7 +57,19 @@ import {
   triggerEmailBackup,
   uploadBackupToDrive,
   restoreBackupFromDrive,
+  hasActiveDriveSession,
+  checkCloudBackupNewer,
 } from './backup.js';
+import {
+  parseQuickLog,
+  detectLearnableRelinkRule,
+  learnSkillKeyword,
+  buildWeeklyAutoPlan,
+  getAdaptiveSuggestions,
+  applyAdaptiveSuggestion,
+  dismissAdaptiveSuggestion,
+  checkAndUpdatePersonalRecords,
+} from './smart.js';
 import {
   isNativeAndroid,
   checkHealthConnectAvailability,
@@ -99,6 +111,10 @@ let editingSkillId = null;
 let editingTaskId = null;
 let editingLogId = null;
 let pendingSkillImage = undefined;
+let pendingLearnRule = null;
+let currentAutoPlan = null;
+let smartSyncChanges = 0;
+let smartSyncTimer = null;
 let wizStep = 1;
 let wizPhotoDataUrl = null;
 let wizSkills = [];
@@ -167,6 +183,104 @@ function handleXpCelebration(res, label) {
     });
   }
   checkAchievementsAndNotify();
+}
+
+function celebrateBrokenPrs(prRes) {
+  if (!prRes || !Array.isArray(prRes.broken) || prRes.broken.length === 0) return;
+  sfx.rankUp();
+  const names = prRes.broken.map(b => b.label).join(' · ');
+  showToast(`🏆 NEW PERSONAL RECORD! ${names} (+${prRes.bonusXp} XP · +${prRes.bonusGold} G)`);
+}
+
+function renderLearnRuleBanner() {
+  const el = document.getElementById('smart-learn-banner');
+  if (!el) return;
+  if (!pendingLearnRule) {
+    el.style.display = 'none';
+    el.innerHTML = '';
+    return;
+  }
+  el.style.display = 'flex';
+  el.innerHTML = `
+    <span>🧠 Always auto-link <strong>"${escapeHtml(pendingLearnRule.keyword)}"</strong> → <strong>${escapeHtml(pendingLearnRule.skillName)}</strong>?</span>
+    <div style="display:flex;gap:6px;">
+      <button type="button" class="btn btn-sm btn-gold" data-learn-yes>Yes, Learn</button>
+      <button type="button" class="btn btn-sm" data-learn-no>No</button>
+    </div>
+  `;
+}
+
+function openAutoPlanModal() {
+  currentAutoPlan = buildWeeklyAutoPlan(state);
+  const sumEl = document.getElementById('auto-plan-summary');
+  sumEl.innerHTML = `Your lowest-momentum ability right now is <strong>${escapeHtml(currentAutoPlan.weakestAbility.label)}</strong>. Pick any suggested quest below to close the gap:`;
+  const listEl = document.getElementById('auto-plan-list');
+  listEl.innerHTML = currentAutoPlan.proposals
+    .map((p, idx) => {
+      const diff = DIFFICULTIES.find(d => d.id === p.difficultyId) || DIFFICULTIES[1];
+      const recLabel =
+        p.recurrence === 'goalpost'
+          ? `Goalpost ${p.weeklyTarget}×/wk`
+          : p.recurrence === 'spaced'
+          ? `Every ${p.intervalDays}d`
+          : 'One-Time';
+      return `
+        <div class="skill-item-wrap" style="padding:10px 12px;">
+          <div class="skill-top-row" style="gap:10px;">
+            <div style="min-width:0;">
+              <div style="font-size:13px;font-weight:900;color:var(--text-bright);">${escapeHtml(p.title)}</div>
+              <div style="font-size:11px;color:var(--text-muted);margin-top:2px;">${escapeHtml(p.reason)} · ${diff.label} · ${recLabel}</div>
+            </div>
+            <button type="button" class="btn btn-sm btn-gold" data-add-plan-idx="${idx}">+ Add</button>
+          </div>
+        </div>
+      `;
+    })
+    .join('');
+  openModal('modal-auto-plan');
+}
+
+function scheduleSmartDriveSync({ force = false } = {}) {
+  const b = state.settings?.backup;
+  if (!b?.autoDriveSync || !b?.driveClientId || !hasActiveDriveSession()) return;
+  smartSyncChanges++;
+  if (!force && smartSyncChanges < 3) return;
+  if (smartSyncTimer) clearTimeout(smartSyncTimer);
+  smartSyncTimer = setTimeout(async () => {
+    smartSyncTimer = null;
+    try {
+      await uploadBackupToDrive(state, b.driveClientId, { silent: true });
+      smartSyncChanges = 0;
+      state.settings.backup.lastBackupAt = new Date().toISOString();
+      saveState(state, { preserveTimestamp: true });
+      const statusEl = document.getElementById('drive-autosync-status');
+      if (statusEl) statusEl.textContent = `✓ Auto-synced to Drive at ${new Date().toLocaleTimeString()}`;
+    } catch {
+      // Silent background sync never interrupts gameplay
+    }
+  }, 6000);
+}
+
+async function checkCloudSyncOnLaunch() {
+  const b = state.settings?.backup;
+  if (!b?.autoDriveSync || !b?.driveClientId) return;
+  try {
+    const newer = await checkCloudBackupNewer(state, b.driveClientId);
+    if (!newer) return;
+    const banner = document.getElementById('cloud-sync-banner');
+    if (!banner) return;
+    const when = new Date(newer.modifiedTime).toLocaleString();
+    banner.style.display = 'flex';
+    banner.innerHTML = `
+      <span>☁ Newer cloud backup found on Google Drive (${escapeHtml(when)}).</span>
+      <div style="display:flex;gap:8px;">
+        <button type="button" class="btn btn-sm btn-gold" data-cloud-pull>⬇ Pull Now</button>
+        <button type="button" class="btn btn-sm" data-cloud-dismiss>Dismiss</button>
+      </div>
+    `;
+  } catch {
+    // Silent check if user isn't signed in on this browser session yet
+  }
 }
 
 function compressImageFile(file, maxSize = 320, quality = 0.85) {
@@ -529,6 +643,15 @@ function populateConfigPage() {
   const b = state.settings.backup || {};
   document.getElementById('backup-email').value = b.email || '';
   document.getElementById('backup-drive-client').value = b.driveClientId || '';
+  document.getElementById('setting-auto-drive-sync').checked = Boolean(b.autoDriveSync);
+  const autoStatusEl = document.getElementById('drive-autosync-status');
+  if (autoStatusEl) {
+    autoStatusEl.textContent = b.autoDriveSync
+      ? hasActiveDriveSession()
+        ? '● Smart Auto-Sync armed for this session'
+        : '○ Enabled — click Sign in & Sync once per session to arm background auto-upload'
+      : '';
+  }
   document.getElementById('last-backup-label').textContent = b.lastBackupAt
     ? `Last backup: ${new Date(b.lastBackupAt).toLocaleString()}`
     : 'No backup yet';
@@ -564,6 +687,80 @@ function bindEvents() {
   document.getElementById('hud-gold').addEventListener('click', () => switchPage('shop'));
   document.getElementById('btn-open-saferoom').addEventListener('click', () => { populateSafeRoomModal(); openModal('modal-saferoom'); });
   document.getElementById('btn-open-routine').addEventListener('click', () => { populateRoutineModal(); openModal('modal-routine'); });
+  document.getElementById('btn-open-auto-plan').addEventListener('click', openAutoPlanModal);
+  document.getElementById('btn-stats-auto-plan').addEventListener('click', openAutoPlanModal);
+  document.getElementById('btn-toggle-smart-sort').addEventListener('click', () => {
+    const next = state.settings.smartSortEnabled === false;
+    state.settings.smartSortEnabled = next;
+    saveState(state);
+    sfx.click();
+    refreshCurrentView();
+    showToast(next ? '🕒 Time-of-Day Smart Sorting enabled' : '⇅ Switched to Manual task order');
+  });
+  document.getElementById('btn-auto-plan-add-all').addEventListener('click', () => {
+    if (!currentAutoPlan || !currentAutoPlan.proposals.length) return;
+    currentAutoPlan.proposals.forEach(p => addTask(state, p));
+    closeAllModals();
+    sfx.taskDone();
+    refreshCurrentView();
+    showToast(`🧠 Added ${currentAutoPlan.proposals.length} focus quests to your schedule!`);
+  });
+
+  // Natural-Language Quick Log Bar (live preview + 1-tap instant log)
+  const qlInput = document.getElementById('quick-log-input');
+  const qlPreview = document.getElementById('quick-log-preview');
+  qlInput.addEventListener('input', () => {
+    const parsed = parseQuickLog(qlInput.value, state);
+    if (!parsed) {
+      qlPreview.style.display = 'none';
+      return;
+    }
+    const diff = DIFFICULTIES.find(d => d.id === parsed.difficultyId) || DIFFICULTIES[1];
+    const absText = parsed.abilityIds.map(id => ABILITIES.find(a => a.id === id)?.short || id).join(', ');
+    const skText = parsed.skillIds
+      .map(id => state.skills.find(s => s.id === id)?.name)
+      .filter(Boolean)
+      .join(', ');
+    qlPreview.style.display = 'flex';
+    qlPreview.innerHTML = `
+      <span class="tag ${diff.tagClass}">${diff.label} (+${diff.xp} XP)</span>
+      <span class="tag tag-stat">+${escapeHtml(absText)}</span>
+      ${skText ? `<span class="tag tag-skill">+${escapeHtml(skText)}</span>` : ''}
+    `;
+  });
+  document.getElementById('quick-log-form').addEventListener('submit', e => {
+    e.preventDefault();
+    const parsed = parseQuickLog(qlInput.value, state);
+    if (!parsed) return;
+    const res = applyXpGain(state, {
+      title: parsed.title,
+      difficultyId: parsed.difficultyId,
+      abilityIds: parsed.abilityIds,
+      skillIds: parsed.skillIds,
+    });
+    const bossHits = applyTaskDamageToMatchingBosses(state, parsed.abilityIds, parsed.skillIds, res.gainedTotalXp);
+    const prRes = checkAndUpdatePersonalRecords(state, {
+      distanceKm: parsed.inferredKm || 0,
+      durationMinutes: parsed.inferredMinutes || 0,
+      workoutMinutes: parsed.abilityIds.includes('fitness') ? parsed.inferredMinutes : 0,
+      title: parsed.title,
+      checkXpTotals: true,
+    });
+    qlInput.value = '';
+    qlPreview.style.display = 'none';
+    sfx.taskDone();
+    refreshCurrentView();
+    showToast(`⚡ Quick Logged "${parsed.title}" (+${res.gainedTotalXp} XP)`);
+    bossHits.forEach(h => {
+      if (h.defeated) {
+        sfx.bossWin();
+        showCutIn({ kicker: 'BOSS DEFEATED!', title: h.boss.title, subtitle: `+${h.rewardXp} Bonus XP`, variant: 'gold' });
+      }
+    });
+    celebrateBrokenPrs(prRes);
+    handleXpCelebration(res, parsed.title);
+    scheduleSmartDriveSync();
+  });
   document.getElementById('btn-open-shop-item').addEventListener('click', () => {
     document.getElementById('shop-item-name').value = '';
     document.getElementById('shop-item-cost').value = 100;
@@ -715,6 +912,11 @@ function bindEvents() {
     sfx.timerDone();
     const res = recordFocusSession(state, info);
     const hits = applyTaskDamageToMatchingBosses(state, [info.abilityId], info.skillId ? [info.skillId] : [], res.gainedTotalXp);
+    const prRes = checkAndUpdatePersonalRecords(state, {
+      focusMinutes: info.minutesCompleted,
+      label: info.label,
+      checkXpTotals: true,
+    });
     refreshCurrentView();
     showToast(`⏱ Focus Complete (${info.minutesCompleted}m)! +${res.gainedTotalXp} XP`);
     hits.forEach(h => {
@@ -723,7 +925,9 @@ function bindEvents() {
         showCutIn({ kicker: 'BOSS DEFEATED!', title: h.boss.title, subtitle: `+${h.rewardXp} Bonus XP`, variant: 'gold' });
       }
     });
+    celebrateBrokenPrs(prRes);
     handleXpCelebration(res, 'Deep Focus Complete');
+    scheduleSmartDriveSync();
   };
 
   document.getElementById('btn-timer-start').addEventListener('click', () => {
@@ -1068,10 +1272,97 @@ function bindEvents() {
     const moveTaskBtn = e.target.closest('[data-move-task]');
     if (moveTaskBtn) {
       const [tid, dir] = moveTaskBtn.dataset.moveTask.split('|');
-      if (moveTaskOrder(state, tid, Number(dir))) {
+      let switchedManual = false;
+      if (activeTrackerTab === 'today' && state.settings.smartSortEnabled !== false) {
+        state.settings.smartSortEnabled = false;
+        switchedManual = true;
+      }
+      if (moveTaskOrder(state, tid, Number(dir)) || switchedManual) {
+        saveState(state);
         sfx.click();
         refreshCurrentView();
+        if (switchedManual) showToast('⇅ Switched to Manual task order');
       }
+      return;
+    }
+
+    // Smart Briefing: Safe Room quick shortcut
+    if (e.target.closest('#btn-briefing-saferoom')) {
+      populateSafeRoomModal();
+      openModal('modal-saferoom');
+      return;
+    }
+
+    // Adaptive Goalpost / Difficulty suggestions
+    const applyAdaptBtn = e.target.closest('[data-apply-adaptive]');
+    if (applyAdaptBtn) {
+      const sig = getAdaptiveSuggestions(state).find(s => s.id === applyAdaptBtn.dataset.applyAdaptive);
+      if (sig && applyAdaptiveSuggestion(state, sig)) {
+        sfx.taskDone();
+        refreshCurrentView();
+        showToast(`✓ Applied: ${sig.title}`);
+      }
+      return;
+    }
+    const dismissAdaptBtn = e.target.closest('[data-dismiss-adaptive]');
+    if (dismissAdaptBtn) {
+      dismissAdaptiveSuggestion(state, dismissAdaptBtn.dataset.dismissAdaptive);
+      refreshCurrentView();
+      return;
+    }
+
+    // Smart Learn Rule banner (after re-linking a completed log entry)
+    if (e.target.closest('[data-learn-yes]')) {
+      if (pendingLearnRule) {
+        learnSkillKeyword(state, pendingLearnRule.skillId, pendingLearnRule.keyword);
+        showToast(`🧠 Learned! Future "${pendingLearnRule.keyword}" activities will auto-link to ${pendingLearnRule.skillName}.`);
+        pendingLearnRule = null;
+        renderLearnRuleBanner();
+      }
+      return;
+    }
+    if (e.target.closest('[data-learn-no]')) {
+      pendingLearnRule = null;
+      renderLearnRuleBanner();
+      return;
+    }
+
+    // Weakest-Stat Weekly Auto-Planner: single task add
+    const addPlanBtn = e.target.closest('[data-add-plan-idx]');
+    if (addPlanBtn && currentAutoPlan) {
+      const idx = Number(addPlanBtn.dataset.addPlanIdx);
+      const proposal = currentAutoPlan.proposals[idx];
+      if (proposal) {
+        addTask(state, proposal);
+        addPlanBtn.disabled = true;
+        addPlanBtn.textContent = '✓ Added';
+        sfx.taskDone();
+        refreshCurrentView();
+        showToast(`+ Added "${proposal.title}"`);
+      }
+      return;
+    }
+
+    // Cloud Sync Banner actions (pull newer Drive backup or dismiss)
+    if (e.target.closest('[data-cloud-pull]')) {
+      const clientId = state.settings?.backup?.driveClientId;
+      if (clientId) {
+        restoreBackupFromDrive(clientId, { silent: true })
+          .catch(() => restoreBackupFromDrive(clientId, { silent: false }))
+          .then(restored => {
+            restored.setupCompleted = true;
+            state = normalizeState(restored);
+            saveState(state, { preserveTimestamp: true });
+            document.getElementById('cloud-sync-banner').style.display = 'none';
+            refreshCurrentView();
+            showToast('☁ Pulled latest save from Google Drive!');
+          })
+          .catch(err => showToast(err.message || 'Could not pull cloud backup.', 'danger'));
+      }
+      return;
+    }
+    if (e.target.closest('[data-cloud-dismiss]')) {
+      document.getElementById('cloud-sync-banner').style.display = 'none';
       return;
     }
 
@@ -1087,6 +1378,7 @@ function bindEvents() {
       const bossHits = taskObj
         ? applyTaskDamageToMatchingBosses(state, taskObj.abilities, taskObj.skillIds, res.gainedTotalXp)
         : [];
+      const prRes = checkAndUpdatePersonalRecords(state, { checkXpTotals: true });
 
       refreshCurrentView();
       if (res.goalpostBonusTriggered) {
@@ -1102,7 +1394,9 @@ function bindEvents() {
           showToast(`⚔️ −${h.dmg} HP dealt to Boss "${h.boss.title}"!`);
         }
       });
+      celebrateBrokenPrs(prRes);
       handleXpCelebration(res, res.taskTitle);
+      scheduleSmartDriveSync();
       return;
     }
 
@@ -1213,10 +1507,14 @@ function bindEvents() {
     }
   });
 
-  // Save Edited Log Entry & Re-Route XP
+  // Save Edited Log Entry & Re-Route XP (+ Smart Learning from Manual Re-Links!)
   document.getElementById('form-edit-log').addEventListener('submit', e => {
     e.preventDefault();
     if (!editingLogId) return;
+    const existingLog = (state.logs || []).find(l => l.id === editingLogId);
+    const oldSkillIds = [...(existingLog?.skillIds || [])];
+    const oldTitle = existingLog?.title || '';
+
     const title = document.getElementById('edit-log-title').value.trim();
     const abilityIds = [...document.querySelectorAll('#edit-log-ability-chips .chip-option.selected')].map(c => c.dataset.ability);
     const skillIds = [...document.querySelectorAll('#edit-log-skill-chips .chip-option.selected-gold')].map(c => c.dataset.skill);
@@ -1230,6 +1528,13 @@ function bindEvents() {
     editingLogId = null;
     closeAllModals();
     sfx.click();
+
+    const learnRule = detectLearnableRelinkRule(state, title || oldTitle, oldSkillIds, skillIds);
+    if (learnRule) {
+      pendingLearnRule = learnRule;
+      renderLearnRuleBanner();
+    }
+
     refreshCurrentView();
     checkAchievementsAndNotify();
     showToast('Log updated & XP re-routed cleanly!');
@@ -1471,6 +1776,14 @@ function bindEvents() {
       const summary = await syncHealthConnect(state, 7);
       refreshCurrentView();
       checkAchievementsAndNotify();
+      if (summary.brokenPrs?.length) {
+        celebrateBrokenPrs({
+          broken: summary.brokenPrs,
+          bonusXp: summary.brokenPrs.length * 30,
+          bonusGold: summary.brokenPrs.length * 15,
+        });
+      }
+      scheduleSmartDriveSync({ force: true });
       const parts = [];
       if (summary.weightUpdated) parts.push(`Weight → ${summary.newWeightKg}kg`);
       if (summary.bodyFatPct) parts.push(`BF ${summary.bodyFatPct}%`);
@@ -1531,6 +1844,12 @@ function bindEvents() {
   document.getElementById('backup-drive-client').addEventListener('change', e => {
     state.settings.backup.driveClientId = e.target.value.trim();
     saveState(state);
+  });
+  document.getElementById('setting-auto-drive-sync').addEventListener('change', e => {
+    state.settings.backup.autoDriveSync = e.target.checked;
+    saveState(state);
+    populateConfigPage();
+    showToast(e.target.checked ? '☁ Smart Drive Auto-Sync enabled' : 'Smart Drive Auto-Sync disabled');
   });
   document.getElementById('btn-backup-email').addEventListener('click', () => {
     const email = document.getElementById('backup-email').value.trim();
@@ -1724,19 +2043,30 @@ if (!state.setupCompleted) {
     }
   }
 
+  // Check if Google Drive has a newer cloud backup (silent, non-intrusive)
+  checkCloudSyncOnLaunch();
+
   // Auto-sync Health Connect on launch & app resume
   if (isNativeAndroid() && state.healthConnect?.connected) {
     const runSilentHcSync = () => {
       syncHealthConnect(state, 7)
         .then(s => {
-          if (s.weightUpdated || s.workoutsImported > 0 || s.stepBonusAwarded) {
+          if (s.weightUpdated || s.workoutsImported > 0 || s.stepBonusAwarded || s.brokenPrs?.length) {
             refreshCurrentView();
             checkAchievementsAndNotify();
+            if (s.brokenPrs?.length) {
+              celebrateBrokenPrs({
+                broken: s.brokenPrs,
+                bonusXp: s.brokenPrs.length * 30,
+                bonusGold: s.brokenPrs.length * 15,
+              });
+            }
+            scheduleSmartDriveSync({ force: true });
             const parts = [];
             if (s.weightUpdated) parts.push(`Weight → ${s.newWeightKg}kg`);
             if (s.workoutsImported > 0) parts.push(`+${s.workoutsImported} workout(s)`);
             if (s.stepBonusAwarded) parts.push('8K+ Steps Bonus!');
-            showToast(`Health Connect synced: ${parts.join(' · ')}`);
+            if (parts.length) showToast(`Health Connect synced: ${parts.join(' · ')}`);
           }
         })
         .catch(() => {});

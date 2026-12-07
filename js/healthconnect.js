@@ -1,4 +1,5 @@
 import { saveState, todayKey, isoToLocalDayKey, completeTask, recordBodySnapshot, updateStreakAndCombo } from './state.js';
+import { recordSleepHistory, checkAndUpdatePersonalRecords } from './smart.js';
 
 function getNativePlugin() {
   return window.Capacitor?.Plugins?.HealthConnect || null;
@@ -178,9 +179,11 @@ export function applyHealthConnectData(state, payload, { simulated = false } = {
     state.healthConnect.lastSleepHours = Math.round(rawSleep * 10) / 10;
     state.healthConnect.sleepDate = today;
     summary.lastSleepHours = state.healthConnect.lastSleepHours;
+    recordSleepHistory(state, state.healthConnect.lastSleepHours, today);
   }
 
   // 3. Steps today (Samsung Health prioritized natively -> ZERO double counting!)
+  const brokenPrs = [];
   const rawSteps = Math.round(Number(payload.todaySteps) || 0);
   if (rawSteps > 0) {
     state.healthConnect.todaySteps = rawSteps;
@@ -188,6 +191,8 @@ export function applyHealthConnectData(state, payload, { simulated = false } = {
     state.healthConnect.stepsDate = today;
     summary.todaySteps = rawSteps;
     summary.stepsSource = state.healthConnect.stepsSource;
+    const stepPr = checkAndUpdatePersonalRecords(state, { steps: rawSteps });
+    if (stepPr.broken.length) brokenPrs.push(...stepPr.broken);
 
     if (rawSteps >= 8000 && state.healthConnect.stepsBonusAwardedDate !== today) {
       state.healthConnect.stepsBonusAwardedDate = today;
@@ -277,6 +282,17 @@ export function applyHealthConnectData(state, payload, { simulated = false } = {
       : 'fitness';
 
     const sessionDay = isoToLocalDayKey(session.startTime || nowIso);
+
+    // Check Personal Records for every newly imported workout (Run distance, Pace, Longest workout)
+    const wkPr = checkAndUpdatePersonalRecords(state, {
+      distanceKm: category === 'running' || distKm >= 1 ? distKm : 0,
+      durationMinutes: mins,
+      workoutMinutes: mins,
+      title: baseTitle,
+      date: sessionDay,
+    });
+    if (wkPr.broken.length) brokenPrs.push(...wkPr.broken);
+
     const matchingGoalpost = state.tasks.find(t => {
       if (t.recurrence !== 'goalpost' || !(t.abilities || []).includes(targetAb)) return false;
       if (matchedSkill && Array.isArray(t.skillIds) && t.skillIds.length > 0) {
@@ -334,6 +350,12 @@ export function applyHealthConnectData(state, payload, { simulated = false } = {
   if (state.healthConnect.syncedWorkoutWindows.length > 100) {
     state.healthConnect.syncedWorkoutWindows = state.healthConnect.syncedWorkoutWindows.slice(-100);
   }
+
+  if (summary.workoutsImported > 0 || summary.stepBonusAwarded) {
+    const xpPr = checkAndUpdatePersonalRecords(state, { checkXpTotals: true });
+    if (xpPr.broken.length) brokenPrs.push(...xpPr.broken);
+  }
+  summary.brokenPrs = brokenPrs;
 
   state.healthConnect.connected = true;
   state.healthConnect.isSimulated = Boolean(simulated);

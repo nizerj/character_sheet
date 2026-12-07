@@ -59,6 +59,10 @@
 
     <!-- MAIN 3-COLUMN DASHBOARD (STATUS PAGE) -->
     <main class="dashboard-grid" id="view-status">
+      <!-- SMART CLOUD SYNC & DAILY BRIEFING RADAR (SPANS FULL WIDTH) -->
+      <div id="cloud-sync-banner" class="smart-banner cloud-banner" style="display:none;grid-column:1/-1;"></div>
+      <div id="smart-briefing-bar" class="smart-briefing" style="display:none;grid-column:1/-1;"></div>
+
       <!-- LEFT COLUMN: PROFILE & STATUS -->
       <section class="column">
         <div class="card">
@@ -160,11 +164,25 @@
         <div class="card card-danger">
           <div class="card-header">
             <span class="card-title">Tasks &amp; Schedule</span>
-            <div style="display:flex;gap:6px;">
+            <div style="display:flex;gap:5px;flex-wrap:wrap;">
+              <button class="btn btn-sm" id="btn-toggle-smart-sort" title="Toggle Time-of-Day Smart Sorting">🕒 Smart</button>
+              <button class="btn btn-sm" id="btn-open-auto-plan" title="Weakest-Stat Weekly Auto-Planner">🧠 Plan</button>
               <button class="btn btn-sm" id="btn-open-routine" title="Create 1-tap Quick Routine">+ Routine</button>
               <button class="btn btn-sm btn-primary" id="btn-quick-task">+ Add</button>
             </div>
           </div>
+
+          <!-- NATURAL-LANGUAGE QUICK LOG BAR -->
+          <form class="quick-log-form" id="quick-log-form" autocomplete="off">
+            <div class="quick-log-row">
+              <input class="form-input quick-log-input" id="quick-log-input" placeholder="⚡ Quick log: &quot;ran 5k cardio&quot;, &quot;studied calc 90m hard&quot;..." />
+              <button type="submit" class="btn btn-sm btn-gold" title="Parse &amp; log instantly">Log</button>
+            </div>
+            <div class="quick-log-preview" id="quick-log-preview" style="display:none;"></div>
+          </form>
+
+          <!-- SMART LEARN RULE PROMPT (APPEARS AFTER RE-LINKING A LOG ENTRY) -->
+          <div class="smart-learn-banner" id="smart-learn-banner" style="display:none;"></div>
 
           <div class="routines-bar" id="routines-bar" style="display:none;"></div>
 
@@ -254,6 +272,13 @@
             </div>
             <div id="stats-body-chart"></div>
           </div>
+          <div class="card">
+            <div class="card-header">
+              <span class="card-title">🏆 Personal Records (PRs)</span>
+              <span style="font-size:10px;color:var(--accent-gold);font-family:monospace;font-weight:800;">+30 XP ON NEW PR</span>
+            </div>
+            <div id="stats-prs"></div>
+          </div>
         </div>
         <div class="column">
           <div class="card">
@@ -267,6 +292,13 @@
               <span class="card-title">Current Week Preview</span>
             </div>
             <div id="stats-week-preview"></div>
+          </div>
+          <div class="card card-primary">
+            <div class="card-header">
+              <span class="card-title">🧠 Smart Insights &amp; Readiness</span>
+              <button class="btn btn-sm btn-gold" id="btn-stats-auto-plan">Suggest Focus</button>
+            </div>
+            <div id="stats-insights"></div>
           </div>
         </div>
       </div>
@@ -405,10 +437,15 @@
                 <div class="form-group" style="margin-bottom:8px;">
                   <input class="form-input" id="backup-drive-client" placeholder="Paste xxxx.apps.googleusercontent.com" />
                 </div>
-                <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
                   <button type="button" class="btn btn-sm btn-gold" id="btn-drive-upload">⬆ Sign in &amp; Sync to Drive</button>
                   <button type="button" class="btn btn-sm" id="btn-drive-restore">⬇ Sign in &amp; Restore</button>
                 </div>
+                <label style="display:flex;align-items:center;gap:8px;font-size:12px;color:var(--text-bright);cursor:pointer;">
+                  <input type="checkbox" id="setting-auto-drive-sync" />
+                  Smart Auto-Sync (auto-upload after Health Connect sync or 3+ tasks &amp; alert if cloud is newer)
+                </label>
+                <div id="drive-autosync-status" style="font-size:11px;color:var(--text-muted);font-family:monospace;margin-top:6px;"></div>
               </details>
             </div>
 
@@ -1055,6 +1092,24 @@
           <button type="submit" class="btn btn-gold">Save &amp; Re-Route XP</button>
         </div>
       </form>
+    </div>
+  </div>
+
+  <!-- MODAL: WEAKEST-STAT WEEKLY AUTO-PLANNER -->
+  <div class="modal-backdrop" id="modal-auto-plan">
+    <div class="modal" style="max-width:540px;">
+      <div class="modal-header">
+        <span class="modal-title">🧠 Weakest-Stat Weekly Auto-Planner</span>
+        <button class="modal-close" data-close-modal>&times;</button>
+      </div>
+      <p class="config-note" id="auto-plan-summary">
+        Based on your Radar balance, inactivity timers, and Boss deadlines, here is your recommended focus:
+      </p>
+      <div id="auto-plan-list" class="skills-list" style="margin-bottom:14px;"></div>
+      <div class="modal-footer">
+        <button type="button" class="btn" data-close-modal>Close</button>
+        <button type="button" class="btn btn-gold" id="btn-auto-plan-add-all">+ Add All Suggested</button>
+      </div>
     </div>
   </div>
 

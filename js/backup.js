@@ -60,6 +60,12 @@ export function triggerEmailBackup(state, email) {
 
 // --- OPTIONAL DIRECT GOOGLE DRIVE SYNC (GOOGLE IDENTITY SERVICES + DRIVE v3 REST) ---
 let gsiLoaded = false;
+let cachedDriveToken = null;
+let cachedDriveExpiryMs = 0;
+
+export function hasActiveDriveSession() {
+  return Boolean(cachedDriveToken && Date.now() < cachedDriveExpiryMs - 30000);
+}
 
 function loadGsiScript() {
   if (gsiLoaded || window.google?.accounts?.oauth2) {
@@ -80,21 +86,49 @@ function loadGsiScript() {
   });
 }
 
-async function getDriveAccessToken(clientId) {
+async function getDriveAccessToken(clientId, { silent = false } = {}) {
   if (!clientId || !clientId.trim()) {
     throw new Error('Enter a Google OAuth Client ID first, or use the zero-setup Download for Drive button.');
   }
+  if (hasActiveDriveSession()) {
+    return cachedDriveToken;
+  }
   await loadGsiScript();
   return new Promise((resolve, reject) => {
+    let settled = false;
+    const timer = silent
+      ? setTimeout(() => {
+          if (!settled) {
+            settled = true;
+            reject(new Error('Silent Drive auth timed out'));
+          }
+        }, 5000)
+      : null;
+
     const tokenClient = window.google.accounts.oauth2.initTokenClient({
       client_id: clientId.trim(),
       scope: 'https://www.googleapis.com/auth/drive.file',
       callback: resp => {
-        if (resp.error) reject(new Error(resp.error));
-        else resolve(resp.access_token);
+        if (settled) return;
+        settled = true;
+        if (timer) clearTimeout(timer);
+        if (resp.error) {
+          reject(new Error(resp.error));
+        } else {
+          cachedDriveToken = resp.access_token;
+          const expiresIn = Number(resp.expires_in) || 3500;
+          cachedDriveExpiryMs = Date.now() + expiresIn * 1000;
+          resolve(resp.access_token);
+        }
+      },
+      error_callback: err => {
+        if (settled) return;
+        settled = true;
+        if (timer) clearTimeout(timer);
+        reject(new Error(err?.type || 'Drive sign-in cancelled'));
       },
     });
-    tokenClient.requestAccessToken({ prompt: 'consent' });
+    tokenClient.requestAccessToken({ prompt: silent ? '' : 'consent' });
   });
 }
 
@@ -108,8 +142,25 @@ async function findDriveBackupFile(token) {
   return data.files?.[0] || null;
 }
 
-export async function uploadBackupToDrive(state, clientId) {
-  const token = await getDriveAccessToken(clientId);
+export async function checkCloudBackupNewer(state, clientId) {
+  if (!clientId || !clientId.trim()) return null;
+  const token = await getDriveAccessToken(clientId, { silent: true });
+  const existing = await findDriveBackupFile(token);
+  if (!existing || !existing.modifiedTime) return null;
+  const cloudMs = new Date(existing.modifiedTime).getTime();
+  const localMs = new Date(state.lastModifiedAt || state.settings?.backup?.lastBackupAt || 0).getTime();
+  // Cloud is meaningfully newer (> 20s ahead of local)
+  if (cloudMs > localMs + 20000) {
+    return {
+      fileId: existing.id,
+      modifiedTime: existing.modifiedTime,
+    };
+  }
+  return null;
+}
+
+export async function uploadBackupToDrive(state, clientId, { silent = false } = {}) {
+  const token = await getDriveAccessToken(clientId, { silent });
   const existing = await findDriveBackupFile(token);
 
   const metadata = { name: DRIVE_FILENAME, mimeType: 'application/json' };
@@ -130,8 +181,8 @@ export async function uploadBackupToDrive(state, clientId) {
   return await res.json();
 }
 
-export async function restoreBackupFromDrive(clientId) {
-  const token = await getDriveAccessToken(clientId);
+export async function restoreBackupFromDrive(clientId, { silent = false } = {}) {
+  const token = await getDriveAccessToken(clientId, { silent });
   const existing = await findDriveBackupFile(token);
   if (!existing) throw new Error(`No "${DRIVE_FILENAME}" found in your Google Drive.`);
 
