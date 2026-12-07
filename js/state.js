@@ -56,6 +56,8 @@ export function createFreshState(keepSettings = null) {
     theme: 'p5-velvet',
     titleTrack: 'arcana',
     skillDisplay: 'moons',
+    density: 'comfortable',
+    reducedMotion: false,
     smartSortEnabled: true,
     autoDecayEnabled: true,
     soundEnabled: true,
@@ -648,8 +650,8 @@ export function addTask(state, payload) {
     id: 'tsk_' + Date.now() + '_' + Math.floor(Math.random() * 1000),
     title: payload.title.trim(),
     difficulty: payload.difficultyId,
-    abilities: [...payload.abilityIds],
-    skillIds: [...payload.skillIds],
+    abilities: [...(payload.abilityIds || [])],
+    skillIds: [...(payload.skillIds || [])],
     recurrence: payload.recurrence, // one_time | weekdays | spaced | goalpost
     scope: payload.scope || 'today',
     dueDate: payload.dueDate || todayKey(),
@@ -706,6 +708,17 @@ export function moveTaskOrder(state, taskId, direction) {
   if (targetIdx < 0 || targetIdx >= state.tasks.length) return false;
   const [item] = state.tasks.splice(idx, 1);
   state.tasks.splice(targetIdx, 0, item);
+  saveState(state);
+  return true;
+}
+
+export function reorderTask(state, fromTaskId, toTaskId) {
+  if (!fromTaskId || !toTaskId || fromTaskId === toTaskId) return false;
+  const fromIdx = (state.tasks || []).findIndex(t => t.id === fromTaskId);
+  const toIdx = (state.tasks || []).findIndex(t => t.id === toTaskId);
+  if (fromIdx === -1 || toIdx === -1) return false;
+  const [item] = state.tasks.splice(fromIdx, 1);
+  state.tasks.splice(toIdx, 0, item);
   saveState(state);
   return true;
 }

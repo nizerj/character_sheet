@@ -13,12 +13,16 @@
              linear-gradient(135deg, #070711 0%, #0f0d24 52%, #080914 100%);
   --bg-solid: #080914;
   --bg-card: #111226;
+  --bg-glass: rgba(17, 18, 38, 0.78);
+  --bg-glass-strong: rgba(14, 15, 32, 0.92);
   --bg-card-elevated: #171833;
-  --bg-input: #0a0b17;
+  --bg-input: rgba(10, 11, 23, 0.85);
 
-  --border-subtle: rgba(203, 213, 225, 0.18);
+  --border-subtle: rgba(203, 213, 225, 0.14);
+  --border-glass: rgba(255, 255, 255, 0.08);
   --border-strong: #cbd5e1;
-  --hard-shadow: 5px 5px 0px rgba(99, 102, 241, 0.35);
+  --hard-shadow: 4px 4px 0px rgba(99, 102, 241, 0.36);
+  --soft-shadow: 0 12px 32px rgba(2, 4, 18, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.06);
 
   --accent-primary: #7c6df7;
   --accent-primary-dim: rgba(124, 109, 247, 0.18);
@@ -44,12 +48,16 @@
              linear-gradient(135deg, #050507 0%, #160508 50%, #070709 100%);
   --bg-solid: #070709;
   --bg-card: #111014;
+  --bg-glass: rgba(17, 16, 20, 0.80);
+  --bg-glass-strong: rgba(12, 11, 15, 0.94);
   --bg-card-elevated: #19171e;
-  --bg-input: #09090c;
+  --bg-input: rgba(9, 9, 12, 0.88);
 
-  --border-subtle: rgba(255, 255, 255, 0.16);
+  --border-subtle: rgba(255, 255, 255, 0.13);
+  --border-glass: rgba(255, 255, 255, 0.08);
   --border-strong: #ff1e38;
-  --hard-shadow: 5px 5px 0px rgba(230, 0, 18, 0.55);
+  --hard-shadow: 4px 4px 0px rgba(230, 0, 18, 0.55);
+  --soft-shadow: 0 12px 32px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.06);
 
   --accent-primary: #ff1e38;
   --accent-primary-dim: rgba(255, 30, 56, 0.22);
@@ -75,12 +83,16 @@
              linear-gradient(135deg, #040914 0%, #09172e 55%, #050c1a 100%);
   --bg-solid: #050c1a;
   --bg-card: #0b182e;
+  --bg-glass: rgba(11, 24, 46, 0.78);
+  --bg-glass-strong: rgba(7, 17, 34, 0.93);
   --bg-card-elevated: #10213d;
-  --bg-input: #060f1f;
+  --bg-input: rgba(6, 15, 31, 0.86);
 
-  --border-subtle: rgba(125, 211, 252, 0.2);
+  --border-subtle: rgba(125, 211, 252, 0.16);
+  --border-glass: rgba(186, 230, 253, 0.10);
   --border-strong: #38bdf8;
-  --hard-shadow: 5px 5px 0px rgba(56, 189, 248, 0.28);
+  --hard-shadow: 4px 4px 0px rgba(56, 189, 248, 0.30);
+  --soft-shadow: 0 12px 32px rgba(2, 8, 23, 0.50), inset 0 1px 0 rgba(186, 230, 253, 0.08);
 
   --accent-primary: #38bdf8;
   --accent-primary-dim: rgba(56, 189, 248, 0.18);
@@ -106,12 +118,16 @@
              linear-gradient(135deg, #0a0a0c 0%, #151412 55%, #0c0c0e 100%);
   --bg-solid: #0b0b0d;
   --bg-card: #141417;
+  --bg-glass: rgba(20, 20, 23, 0.80);
+  --bg-glass-strong: rgba(14, 14, 17, 0.94);
   --bg-card-elevated: #1c1b20;
-  --bg-input: #0c0c0f;
+  --bg-input: rgba(12, 12, 15, 0.88);
 
-  --border-subtle: rgba(250, 204, 21, 0.22);
+  --border-subtle: rgba(250, 204, 21, 0.16);
+  --border-glass: rgba(250, 204, 21, 0.10);
   --border-strong: #facc15;
-  --hard-shadow: 5px 5px 0px rgba(250, 204, 21, 0.32);
+  --hard-shadow: 4px 4px 0px rgba(250, 204, 21, 0.34);
+  --soft-shadow: 0 12px 32px rgba(0, 0, 0, 0.52), inset 0 1px 0 rgba(255, 255, 255, 0.06);
 
   --accent-primary: #facc15;
   --accent-primary-dim: rgba(250, 204, 21, 0.18);
@@ -137,12 +153,16 @@
              linear-gradient(135deg, #05110d 0%, #0b221a 50%, #090a17 100%);
   --bg-solid: #06130f;
   --bg-card: #0c1f19;
+  --bg-glass: rgba(12, 31, 25, 0.78);
+  --bg-glass-strong: rgba(8, 22, 18, 0.93);
   --bg-card-elevated: #122b23;
-  --bg-input: #071410;
+  --bg-input: rgba(7, 20, 16, 0.86);
 
-  --border-subtle: rgba(110, 231, 183, 0.2);
+  --border-subtle: rgba(110, 231, 183, 0.16);
+  --border-glass: rgba(110, 231, 183, 0.09);
   --border-strong: #34d399;
-  --hard-shadow: 5px 5px 0px rgba(167, 139, 250, 0.3);
+  --hard-shadow: 4px 4px 0px rgba(167, 139, 250, 0.30);
+  --soft-shadow: 0 12px 32px rgba(2, 14, 10, 0.50), inset 0 1px 0 rgba(167, 243, 208, 0.07);
 
   --accent-primary: #a78bfa;
   --accent-primary-dim: rgba(167, 139, 250, 0.18);

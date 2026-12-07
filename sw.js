@@ -1,4 +1,4 @@
-const CACHE_NAME = 'life-sheet-v8';
+const CACHE_NAME = 'life-sheet-v9';
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -12,6 +12,7 @@ const CORE_ASSETS = [
   './assets/skills/charisma.png',
   './assets/skills/productivity.png',
   './js/constants.js',
+  './js/icons.js',
   './js/state.js',
   './js/smart.js',
   './js/radar.js',

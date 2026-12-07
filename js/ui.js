@@ -38,10 +38,13 @@ import {
   getTaskTimeBadge,
   sortTasksSmart,
 } from './smart.js';
+import { icon } from './icons.js';
 
 export function applyVisualSettings(settings) {
   const root = document.documentElement;
   root.setAttribute('data-theme', settings.theme || 'p5-velvet');
+  root.setAttribute('data-density', settings.density || 'comfortable');
+  root.setAttribute('data-reduced-motion', settings.reducedMotion ? 'true' : 'false');
 
   const { primary, gold, radar } = settings.customColors || {};
   if (primary) {
@@ -78,18 +81,94 @@ function hexToRgba(hex, alpha) {
   return `rgba(${r}, ${g}, ${b}, ${alpha})`;
 }
 
-export function showToast(message, type = 'normal') {
+export function showToast(message, type = 'normal', options = {}) {
   const container = document.getElementById('toast-container');
   const el = document.createElement('div');
   el.className = `toast ${type === 'danger' ? 'danger' : ''}`;
-  el.textContent = message;
-  container.appendChild(el);
-  setTimeout(() => {
+
+  const msgSpan = document.createElement('span');
+  msgSpan.textContent = message;
+  el.appendChild(msgSpan);
+
+  let dismissed = false;
+  const dismiss = () => {
+    if (dismissed) return;
+    dismissed = true;
     el.style.opacity = '0';
     el.style.transform = 'translateX(20px)';
     el.style.transition = 'all 0.22s ease';
     setTimeout(() => el.remove(), 240);
-  }, 4000);
+  };
+
+  if (typeof options.onUndo === 'function') {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'toast-undo-btn';
+    btn.innerHTML = `${icon('undo', 12)} ${options.undoLabel || 'Undo'}`;
+    btn.addEventListener('click', () => {
+      options.onUndo();
+      dismiss();
+    });
+    el.appendChild(btn);
+  }
+
+  container.appendChild(el);
+  const dur = options.duration || (options.onUndo ? 5500 : 4000);
+  setTimeout(dismiss, dur);
+}
+
+export function spawnFloatingXp(text, clientX, clientY, isSecondary = false) {
+  if (document.documentElement.getAttribute('data-reduced-motion') === 'true') return;
+  const el = document.createElement('div');
+  el.className = `floating-xp ${isSecondary ? 'gold-sub' : ''}`;
+  el.textContent = text;
+  const x = typeof clientX === 'number' && clientX > 0 ? clientX : window.innerWidth * 0.5;
+  const y = typeof clientY === 'number' && clientY > 0 ? clientY : window.innerHeight * 0.45;
+  el.style.left = `${x}px`;
+  el.style.top = `${y}px`;
+  document.body.appendChild(el);
+  setTimeout(() => el.remove(), 980);
+}
+
+export function triggerXpShimmer() {
+  const bar = document.getElementById('hud-xp-fill');
+  if (!bar) return;
+  bar.classList.remove('shimmer');
+  void bar.offsetWidth;
+  bar.classList.add('shimmer');
+  setTimeout(() => bar.classList.remove('shimmer'), 750);
+}
+
+export function hydrateStaticIcons() {
+  const setBtn = (id, ic, label) => {
+    const el = document.getElementById(id);
+    if (el) el.innerHTML = `${icon(ic, 14)}${label ? `<span>${label}</span>` : ''}`;
+  };
+  setBtn('btn-open-timer', 'timer', 'Focus');
+  setBtn('btn-open-saferoom', 'shield', 'Rest');
+  setBtn('btn-export-card', 'camera', 'Card');
+  setBtn('btn-open-profile', 'edit', 'Edit');
+  setBtn('btn-open-auto-plan', 'brain', 'Plan');
+  setBtn('btn-open-review', 'chart', 'Weekly Report');
+  setBtn('btn-reroll-bounties', 'refresh', 'Reroll');
+  setBtn('btn-backup-email', 'mail', 'Email Backup');
+  setBtn('btn-drive-quick', 'cloud', 'Download & Open Drive');
+  setBtn('btn-drive-upload', 'upload', 'Sign in & Sync');
+  setBtn('btn-drive-restore', 'download', 'Sign in & Restore');
+  setBtn('btn-export-json', 'download', 'Export JSON');
+  setBtn('btn-copy-code', 'copy', 'Copy Code');
+
+  const qlIc = document.getElementById('quick-log-icon');
+  if (qlIc) qlIc.innerHTML = icon('bolt', 14);
+
+  const fabMain = document.getElementById('btn-mobile-fab');
+  if (fabMain) fabMain.innerHTML = icon('plus', 22);
+  document.querySelectorAll('[data-fab-icon]').forEach(el => {
+    el.innerHTML = icon(el.dataset.fabIcon, 17);
+  });
+  document.querySelectorAll('[data-bnav-icon]').forEach(el => {
+    el.innerHTML = icon(el.dataset.bnavIcon, 19);
+  });
 }
 
 function renderMoonGlyphs(stars) {
@@ -184,82 +263,108 @@ function renderTaskCard(task, state) {
   const statusTagClass = st.overdueDays > 0 ? 'tag-overdue' : 'tag-due';
   const cardExtraClass = `${isDone ? 'done' : ''} ${st.goalpostReached ? 'goalpost-hit' : ''} ${task.pinned ? 'pinned' : ''}`;
   const todBadge = getTaskTimeBadge(task);
-  const todTag = todBadge ? `<span class="tag tag-tod" title="Learned typical time (~${todBadge.hour}:00)">${todBadge.icon} ${todBadge.label}</span>` : '';
+  const todTag = todBadge
+    ? `<span class="tag tag-tod" title="Learned typical time (~${todBadge.hour}:00)">${icon(todBadge.icon, 11)} ${todBadge.label}</span>`
+    : '';
 
   return `
-    <div class="task-card ${cardExtraClass}">
-      <button class="task-check-btn ${isDone ? 'checked' : ''}" data-complete-task="${task.id}" ${isDone ? 'disabled' : ''} title="${isDone ? 'Completed' : 'Check off & earn XP'}">
-        ${isDone ? '✓' : ''}
-      </button>
-      <div class="task-body">
-        <div class="task-top">
-          <div class="task-title">${task.pinned ? '<span style="color:var(--accent-gold);margin-right:4px;">★</span>' : ''}${escapeHtml(task.title)}</div>
-          <div class="task-mini-actions">
-            <span class="task-xp" style="margin-right:4px;">${xpPreview}</span>
-            <button class="task-icon-btn ${task.pinned ? 'pinned-active' : ''}" data-pin-task="${task.id}" title="${task.pinned ? 'Unpin' : 'Pin Top Priority (max 3)'}">📌</button>
-            <button class="task-icon-btn" data-edit-task="${task.id}" title="Edit task">✎</button>
-            <button class="task-icon-btn" data-move-task="${task.id}|-1" title="Move up">▲</button>
-            <button class="task-icon-btn" data-move-task="${task.id}|1" title="Move down">▼</button>
-            <button class="skill-del" data-delete-task="${task.id}" title="Delete task">✕</button>
+    <div class="task-swipe-wrap" data-task-wrap="${task.id}">
+      <div class="task-swipe-bg" data-swipe-bg="${task.id}">
+        <span>${icon('check', 14)} Complete</span>
+        <span>${icon('edit', 14)} Edit</span>
+      </div>
+      <div class="task-card ${cardExtraClass}" data-task-id="${task.id}" draggable="true">
+        <span class="task-drag-handle" data-drag-handle="${task.id}" title="Drag to reorder">${icon('drag', 14)}</span>
+        <button class="task-check-btn ${isDone ? 'checked' : ''}" data-complete-task="${task.id}" ${isDone ? 'disabled' : ''} title="${isDone ? 'Completed' : 'Check off & earn XP'}">
+          ${isDone ? icon('check', 13) : ''}
+        </button>
+        <div class="task-body">
+          <div class="task-top">
+            <div class="task-title">${task.pinned ? `<span style="color:var(--accent-gold);margin-right:5px;">${icon('pin', 12)}</span>` : ''}${escapeHtml(task.title)}</div>
+            <div class="task-mini-actions">
+              <span class="task-xp">${xpPreview}</span>
+              <button type="button" class="task-more-btn" data-task-menu="${task.id}" title="Task actions" aria-label="Task actions">${icon('more', 15)}</button>
+            </div>
           </div>
+          <div class="task-meta">
+            <span class="tag ${diff.tagClass}">${diff.label}</span>
+            <span class="tag tag-rec">${st.scheduleBadge}</span>
+            <span class="tag ${statusTagClass}">${st.statusBadge}</span>
+            ${todTag}${abTags}${skTags}
+          </div>
+          ${goalpostHtml}
         </div>
-        <div class="task-meta">
-          <span class="tag ${diff.tagClass}">${diff.label}</span>
-          <span class="tag tag-rec">${st.scheduleBadge}</span>
-          <span class="tag ${statusTagClass}">${st.statusBadge}</span>
-          ${todTag}${abTags}${skTags}
-        </div>
-        ${goalpostHtml}
       </div>
     </div>
   `;
 }
 
-export function renderApp(state, activeTrackerTab = 'today') {
+export function renderApp(state, activeTrackerTab = 'today', uiOpts = {}) {
   applyVisualSettings(state.settings);
+  const { briefingExpanded = false, selectedRadarAbility = null, abilityFilter = null } = uiOpts;
 
-  // Smart Briefing Bar (Readiness + "What Breaks Tomorrow?" Radar + Adaptive Suggestions)
+  // Collapsible Smart Briefing Pill (Readiness + "What Breaks Tomorrow?" Radar + Adaptive Suggestions)
   const briefingEl = document.getElementById('smart-briefing-bar');
   if (briefingEl && state.setupCompleted) {
     const { readiness, alerts } = buildSmartBriefing(state);
     const adaptive = getAdaptiveSuggestions(state);
-    const rIcon = readiness.status === 'peak' ? '⚡' : readiness.status === 'good' ? '✦' : readiness.status === 'caution' ? '⚠' : '🛡';
-    const hasContent = alerts.length > 0 || adaptive.length > 0 || readiness.status !== 'good' || readiness.factors.length > 0;
+    const rIconName =
+      readiness.status === 'peak'
+        ? 'bolt'
+        : readiness.status === 'good'
+        ? 'sparkles'
+        : readiness.status === 'caution'
+        ? 'alert'
+        : 'shield';
+    const totalItems = alerts.length + adaptive.length;
+    const hasDanger = alerts.some(a => a.severity === 'danger') || readiness.status === 'recovery';
+    const hasContent = totalItems > 0 || readiness.status !== 'good' || readiness.factors.length > 0;
 
     if (hasContent) {
       briefingEl.style.display = 'flex';
+      briefingEl.classList.toggle('expanded', Boolean(briefingExpanded));
       briefingEl.innerHTML = `
-        <div class="smart-briefing-top">
-          <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
-            <span class="readiness-pill ${readiness.status}">${rIcon} READINESS ${readiness.score}% · ${escapeHtml(readiness.label.toUpperCase())}</span>
-            <span style="font-size:11.5px;color:var(--text-muted);">${escapeHtml(readiness.advice)}</span>
+        <button type="button" class="briefing-summary-btn" id="btn-toggle-briefing" aria-expanded="${Boolean(briefingExpanded)}">
+          <div class="briefing-summary-left">
+            <span class="readiness-pill ${readiness.status}">${icon(rIconName, 13)} READINESS ${readiness.score}% · ${escapeHtml(readiness.label.toUpperCase())}</span>
+            ${
+              totalItems > 0
+                ? `<span class="briefing-count-badge ${hasDanger ? 'danger' : ''}">${totalItems} alert${totalItems > 1 ? 's' : ''}</span>`
+                : `<span style="font-size:11.5px;color:var(--text-muted);">${escapeHtml(readiness.advice)}</span>`
+            }
           </div>
-          ${readiness.suggestSafeRoom ? `<button class="btn btn-sm btn-gold" id="btn-briefing-saferoom">🛡 Activate Safe Room</button>` : ''}
+          <span class="briefing-chevron">${icon('chevronDown', 16)}</span>
+        </button>
+        <div class="briefing-details">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+            <span style="font-size:12px;color:var(--text-muted);">${escapeHtml(readiness.advice)}</span>
+            ${readiness.suggestSafeRoom ? `<button class="btn btn-sm btn-gold" id="btn-briefing-saferoom">${icon('shield', 13)} Activate Safe Room</button>` : ''}
+          </div>
+          ${
+            alerts.length > 0
+              ? `<div class="briefing-alerts">${alerts
+                  .slice(0, 4)
+                  .map(a => `<span class="briefing-chip ${a.severity}">${icon(a.icon, 12)} ${escapeHtml(a.text)}</span>`)
+                  .join('')}</div>`
+              : ''
+          }
+          ${
+            adaptive.length > 0
+              ? adaptive
+                  .map(
+                    s => `
+                    <div class="adaptive-row">
+                      <span><strong>${icon(s.icon, 13)} ${escapeHtml(s.title)}:</strong> <span style="color:var(--text-muted);">${escapeHtml(s.desc)}</span></span>
+                      <div style="display:flex;gap:6px;">
+                        <button class="btn btn-sm btn-gold" data-apply-adaptive="${escapeHtml(s.id)}">${escapeHtml(s.cta)}</button>
+                        <button class="btn btn-sm" data-dismiss-adaptive="${escapeHtml(s.id)}">${icon('x', 12)}</button>
+                      </div>
+                    </div>`
+                  )
+                  .join('')
+              : ''
+          }
         </div>
-        ${
-          alerts.length > 0
-            ? `<div class="briefing-alerts">${alerts
-                .slice(0, 4)
-                .map(a => `<span class="briefing-chip ${a.severity}">${a.icon} ${escapeHtml(a.text)}</span>`)
-                .join('')}</div>`
-            : ''
-        }
-        ${
-          adaptive.length > 0
-            ? adaptive
-                .map(
-                  s => `
-                  <div class="adaptive-row">
-                    <span><strong>${s.icon} ${escapeHtml(s.title)}:</strong> <span style="color:var(--text-muted);">${escapeHtml(s.desc)}</span></span>
-                    <div style="display:flex;gap:6px;">
-                      <button class="btn btn-sm btn-gold" data-apply-adaptive="${escapeHtml(s.id)}">${escapeHtml(s.cta)}</button>
-                      <button class="btn btn-sm" data-dismiss-adaptive="${escapeHtml(s.id)}">✕</button>
-                    </div>
-                  </div>`
-                )
-                .join('')
-            : ''
-        }
       `;
     } else {
       briefingEl.style.display = 'none';
@@ -268,12 +373,24 @@ export function renderApp(state, activeTrackerTab = 'today') {
     briefingEl.style.display = 'none';
   }
 
+  // Ability Filter Banner (from Interactive Radar Chart)
+  const filterEl = document.getElementById('ability-filter-banner');
+  if (filterEl) {
+    if (abilityFilter) {
+      const ab = ABILITIES.find(a => a.id === abilityFilter);
+      filterEl.style.display = 'inline-flex';
+      filterEl.innerHTML = `${icon('filter', 12)} Filtering: <strong>${escapeHtml(ab?.label || abilityFilter)}</strong> <button type="button" id="btn-clear-ability-filter" title="Clear filter">${icon('x', 13)}</button>`;
+    } else {
+      filterEl.style.display = 'none';
+    }
+  }
+
   // Smart Sort toggle visual state
   const smartSortBtn = document.getElementById('btn-toggle-smart-sort');
   if (smartSortBtn) {
     const on = state.settings?.smartSortEnabled !== false;
     smartSortBtn.classList.toggle('active', on);
-    smartSortBtn.textContent = on ? '🕒 Smart' : '⇅ Manual';
+    smartSortBtn.innerHTML = on ? `${icon('clock', 13)}<span>Smart</span>` : `${icon('sort', 13)}<span>Manual</span>`;
   }
 
   // Calendar Corner
@@ -285,21 +402,32 @@ export function renderApp(state, activeTrackerTab = 'today') {
   const lvl = getLevelInfo(state.totalXp, state.settings.titleTrack || 'arcana');
   const { ranks, fitCap } = getAbilityRankSnapshot(state);
   const avgRank = getAverageRank(state);
+  const streak = getEffectiveStreak(state);
 
-  // Level HUD & Gold
+  // Level HUD & Gold + Sticky Compact HUD
   document.getElementById('hud-level').textContent = `LV.${lvl.level}`;
   document.getElementById('hud-title').textContent = state.profile.customClass || lvl.title;
   document.getElementById('hud-xp-text').textContent = `${lvl.currentXp.toLocaleString()} / ${lvl.neededXp.toLocaleString()} XP`;
   document.getElementById('hud-xp-fill').style.width = `${lvl.pct.toFixed(1)}%`;
+  const goldStr = `${Math.round(state.gold || 0).toLocaleString()} G`;
   const goldEl = document.getElementById('hud-gold');
-  if (goldEl) goldEl.textContent = `${Math.round(state.gold || 0).toLocaleString()} G`;
+  if (goldEl) goldEl.innerHTML = `${icon('coin', 14)}<span>${goldStr}</span>`;
+
+  const sLvl = document.getElementById('sticky-lvl');
+  if (sLvl) {
+    sLvl.textContent = `LV.${lvl.level}`;
+    document.getElementById('sticky-xp-fill').style.width = `${lvl.pct.toFixed(1)}%`;
+    document.getElementById('sticky-xp-txt').textContent = `${lvl.currentXp}/${lvl.neededXp}`;
+    document.getElementById('sticky-streak').innerHTML = `${icon('flame', 13)}${streak}d`;
+    document.getElementById('sticky-gold').innerHTML = `${icon('coin', 12)}${goldStr}`;
+  }
 
   // Safe Room Banner
   const srBanner = document.getElementById('saferoom-banner');
   if (srBanner) {
     if (isSafeRoomActive(state)) {
       srBanner.style.display = 'flex';
-      srBanner.innerHTML = `<span>🛡 SAFE ROOM ACTIVE (${safeRoomDaysLeft(state)}d left)</span><span>DECAY PAUSED</span>`;
+      srBanner.innerHTML = `<span>${icon('shield', 14)} SAFE ROOM ACTIVE (${safeRoomDaysLeft(state)}d left)</span><span>DECAY PAUSED</span>`;
     } else {
       srBanner.style.display = 'none';
     }
@@ -351,35 +479,34 @@ export function renderApp(state, activeTrackerTab = 'today') {
     : null;
   if (physique) {
     physiqueEl.style.display = 'flex';
-    physiqueEl.innerHTML = `<span>⚡ PHYSIQUE: <strong style="color:var(--accent-gold);">${physique.title.toUpperCase()}</strong></span><span style="font-family:monospace;font-size:10.5px;color:var(--text-muted);">${physique.detail} · FFMI ${physique.ffmi}</span>`;
+    physiqueEl.innerHTML = `<span>${icon('bolt', 13)} PHYSIQUE: <strong style="color:var(--accent-gold);">${physique.title.toUpperCase()}</strong></span><span style="font-family:var(--font-mono);font-size:10.5px;color:var(--text-muted);">${physique.detail} · FFMI ${physique.ffmi}</span>`;
   } else {
     physiqueEl.style.display = 'none';
   }
 
   // Sound toggle icon
   const soundBtn = document.getElementById('btn-toggle-sound');
-  if (soundBtn) soundBtn.textContent = state.settings.soundEnabled !== false ? '🔊' : '🔇';
+  if (soundBtn) soundBtn.innerHTML = state.settings.soundEnabled !== false ? icon('soundOn', 16) : icon('soundOff', 16);
 
-  // Active Status, Streaks, Combo, Sleep, Steps & Decay Warnings
+  // Active Status, Streaks, Combo, Sleep, Steps & Decay Warnings (clean SVG icons!)
   const statusList = document.getElementById('status-list');
   const statusItems = [];
 
-  const streak = getEffectiveStreak(state);
   if (streak >= 1) {
-    statusItems.push(`<div class="status-pill buff"><span>🔥 ${streak}-DAY STREAK</span><span>BEST: ${state.stats?.bestStreak || streak}d</span></div>`);
+    statusItems.push(`<div class="status-pill buff"><span>${icon('flame', 13)} ${streak}-DAY STREAK</span><span>BEST: ${state.stats?.bestStreak || streak}d</span></div>`);
   }
 
   const todayAbs = getTodayTrainedAbilities(state);
   if (todayAbs.size >= 3) {
-    statusItems.push(`<div class="status-pill buff"><span>⚡ BALANCED DAY COMBO</span><span>${todayAbs.size}/5 STATS</span></div>`);
+    statusItems.push(`<div class="status-pill buff"><span>${icon('bolt', 13)} BALANCED DAY COMBO</span><span>${todayAbs.size}/5 STATS</span></div>`);
   } else if (todayAbs.size > 0) {
-    statusItems.push(`<div class="status-pill warn"><span>⚡ COMBO PROGRESS</span><span>${todayAbs.size}/3 STATS TODAY</span></div>`);
+    statusItems.push(`<div class="status-pill warn"><span>${icon('bolt', 13)} COMBO PROGRESS</span><span>${todayAbs.size}/3 STATS TODAY</span></div>`);
   }
 
   if (isWellRestedToday(state)) {
-    statusItems.push(`<div class="status-pill buff"><span>🌙 WELL-RESTED (${state.healthConnect.lastSleepHours}h)</span><span>+10% XP</span></div>`);
+    statusItems.push(`<div class="status-pill buff"><span>${icon('moon', 13)} WELL-RESTED (${state.healthConnect.lastSleepHours}h)</span><span>+10% XP</span></div>`);
   } else if (isFatiguedToday(state)) {
-    statusItems.push(`<div class="status-pill debuff"><span>😵 FATIGUED (${state.healthConnect.lastSleepHours}h sleep)</span><span>REST UP</span></div>`);
+    statusItems.push(`<div class="status-pill debuff"><span>${icon('alert', 13)} FATIGUED (${state.healthConnect.lastSleepHours}h sleep)</span><span>REST UP</span></div>`);
   }
 
   if (hcOn && state.healthConnect?.stepsDate === todayKey() && state.healthConnect?.todaySteps > 0) {
@@ -389,11 +516,11 @@ export function renderApp(state, activeTrackerTab = 'today') {
       state.healthConnect?.distanceDate === todayKey() && state.healthConnect?.todayDistanceKm > 0
         ? ` · ${state.healthConnect.todayDistanceKm} km`
         : '';
-    statusItems.push(`<div class="status-pill ${steps >= 8000 ? 'buff' : 'warn'}"><span>👟 ${src.toUpperCase()}</span><span>${steps.toLocaleString()}${distPart}</span></div>`);
+    statusItems.push(`<div class="status-pill ${steps >= 8000 ? 'buff' : 'warn'}"><span>${icon('steps', 13)} ${src.toUpperCase()}</span><span>${steps.toLocaleString()}${distPart}</span></div>`);
   }
 
   if (fitCap.status === 'capped') {
-    statusItems.push(`<div class="status-pill warn"><span>⚠ FITNESS CAP (RANK ${fitCap.maxRank})</span><span>BMI ${fitCap.bmi.toFixed(1)}</span></div>`);
+    statusItems.push(`<div class="status-pill warn"><span>${icon('alert', 13)} FITNESS CAP (RANK ${fitCap.maxRank})</span><span>BMI ${fitCap.bmi.toFixed(1)}</span></div>`);
   }
   for (const ab of ABILITIES) {
     const entry = state.abilities[ab.id];
@@ -401,29 +528,54 @@ export function renderApp(state, activeTrackerTab = 'today') {
     const idle = daysSince(entry.lastActivity);
     const grace = state.settings.graceDays[ab.id] ?? ab.defaultGraceDays;
     if (idle >= grace) {
-      statusItems.push(`<div class="status-pill debuff"><span>▼ ${ab.decayName.toUpperCase()}</span><span>${idle}d (−${ab.decayPerDay}/d)</span></div>`);
+      statusItems.push(`<div class="status-pill debuff"><span>${icon('arrowDown', 13)} ${ab.decayName.toUpperCase()}</span><span>${idle}d (−${ab.decayPerDay}/d)</span></div>`);
     } else if (idle >= Math.max(1, grace - 2)) {
-      statusItems.push(`<div class="status-pill warn"><span>⏳ ${ab.short} DECAY RISK</span><span>${grace - idle}d left</span></div>`);
+      statusItems.push(`<div class="status-pill warn"><span>${icon('clock', 13)} ${ab.short} DECAY RISK</span><span>${grace - idle}d left</span></div>`);
     }
   }
   if (statusItems.length === 0) {
-    statusItems.push(`<div class="status-pill buff"><span>✦ ALL STATS STABLE</span><span>READY</span></div>`);
+    statusItems.push(`<div class="status-pill buff"><span>${icon('sparkles', 13)} ALL STATS STABLE</span><span>READY</span></div>`);
   }
   statusList.innerHTML = statusItems.join('');
 
-  // Radar Chart
-  renderRadarChart(document.getElementById('radar-container'), ranks);
+  // Interactive Radar Chart + Detail Bar
+  renderRadarChart(document.getElementById('radar-container'), ranks, selectedRadarAbility || abilityFilter);
+  const detailBar = document.getElementById('radar-detail-bar');
+  const activeInspect = selectedRadarAbility || abilityFilter;
+  if (detailBar) {
+    if (activeInspect && ranks[activeInspect]) {
+      const abObj = ABILITIES.find(a => a.id === activeInspect);
+      const rInfo = ranks[activeInspect];
+      const curXp = state.abilities[activeInspect]?.xp || 0;
+      const idle = daysSince(state.abilities[activeInspect]?.lastActivity);
+      const needTxt = rInfo.isMax ? 'MAX RANK' : `${Math.max(0, rInfo.nextMinXp - curXp)} XP to Rank ${rInfo.rank + 1}`;
+      const isFiltered = abilityFilter === activeInspect;
+      detailBar.style.display = 'flex';
+      detailBar.innerHTML = `
+        <div style="min-width:0;">
+          <div style="font-weight:900;font-size:13px;color:var(--text-bright);">${escapeHtml(abObj?.label || activeInspect)} · <span style="color:var(--accent-gold);">Rank ${rInfo.rank} (${escapeHtml(rInfo.title)})</span></div>
+          <div style="font-size:11px;color:var(--text-muted);font-family:var(--font-mono);margin-top:2px;">${curXp} XP · ${needTxt} · Last trained ${idle === 0 ? 'today' : `${idle}d ago`}</div>
+        </div>
+        <button type="button" class="btn btn-sm ${isFiltered ? 'btn-primary' : 'btn-gold'}" data-toggle-ability-filter="${activeInspect}">
+          ${icon('filter', 12)} ${isFiltered ? 'Clear Filter' : 'Filter Tasks & Skills'}
+        </button>
+      `;
+    } else {
+      detailBar.style.display = 'none';
+    }
+  }
 
-  // Ability Persona Rank Strip (Rank 1–5)
+  // Ability Rank Strip (Rank 1–5 — clickable to inspect!)
   document.getElementById('abilities-strip').innerHTML = ABILITIES.map(ab => {
     const r = ranks[ab.id];
     const xp = state.abilities[ab.id]?.xp || 0;
     const idle = daysSince(state.abilities[ab.id]?.lastActivity);
     const grace = state.settings.graceDays[ab.id] ?? ab.defaultGraceDays;
     const capNote = r.capped ? `<div class="ab-cap">BMI Cap (R${r.rawRank})</div>` : '';
-    const decayNote = xp > 0 && idle >= grace ? `<div class="ab-decay-risk">▼ Decaying</div>` : '';
+    const decayNote = xp > 0 && idle >= grace ? `<div class="ab-decay-risk">Decaying</div>` : '';
+    const isSel = activeInspect === ab.id;
     return `
-      <div class="ability-mini" title="${ab.label} · Rank ${r.rank} (${r.title}) · ${xp} XP${r.isMax ? ' (MAX)' : ` · Next Rank at ${r.nextMinXp} XP`}">
+      <div class="ability-mini" data-radar-ability="${ab.id}" style="cursor:pointer;${isSel ? 'border-color:var(--accent-gold);box-shadow:0 0 0 1px var(--accent-gold);' : ''}" title="${ab.label} · Rank ${r.rank} (${r.title}) · ${xp} XP${r.isMax ? ' (MAX)' : ` · Next Rank at ${r.nextMinXp} XP`}">
         <div class="ab-name">${ab.label}</div>
         <div class="ab-rank-num">R${r.rank}</div>
         <div class="ab-rank-title">${r.title}</div>
@@ -434,22 +586,29 @@ export function renderApp(state, activeTrackerTab = 'today') {
     `;
   }).join('');
 
-  // Skills List (Moons / Stars toggle)
+  // Skills List (Visual cards with integrated Mastery progress bar + optional ability filter)
   const mode = state.settings.skillDisplay || 'moons';
   document.getElementById('btn-mode-moons').classList.toggle('active', mode === 'moons');
   document.getElementById('btn-mode-stars').classList.toggle('active', mode === 'stars');
 
   const skillsList = document.getElementById('skills-list');
-  if (state.skills.length === 0) {
-    skillsList.innerHTML = `<div class="empty-state">No skills tracked yet. Click <strong>+ Skill</strong> to add Python, classes, books, or workouts.</div>`;
+  const visibleSkills = abilityFilter
+    ? state.skills.filter(sk => sk.linkedAbility === abilityFilter)
+    : state.skills;
+
+  if (visibleSkills.length === 0) {
+    skillsList.innerHTML = abilityFilter
+      ? `<div class="empty-state">No skills linked to this ability yet. Click <strong>+ Skill</strong> or clear the filter.</div>`
+      : `<div class="empty-state">No skills tracked yet. Click <strong>+ Skill</strong> to add Python, classes, books, or workouts.</div>`;
   } else {
-    skillsList.innerHTML = state.skills
+    skillsList.innerHTML = visibleSkills
       .map(sk => {
         const m = getSkillMastery(sk.xp);
         const abLabel = ABILITIES.find(a => a.id === sk.linkedAbility)?.label || 'General';
         const glyphs = mode === 'moons' ? renderMoonGlyphs(m.stars) : renderStarGlyphs(m.stars);
         const iconSrc = sk.iconImage || getAbilityIconUrl(sk.linkedAbility);
         const iconMarkup = `<img src="${iconSrc}" alt="${escapeHtml(abLabel)}"/>`;
+        const masteryPct = Math.min(100, Math.round((m.stars / 5) * 100));
         let msHtml = '';
         if (sk.milestone && sk.milestone.target > 0) {
           const cur = Number(sk.milestone.current) || 0;
@@ -460,8 +619,8 @@ export function renderApp(state, activeTrackerTab = 'today') {
             <div class="skill-milestone-row">
               <span style="color:var(--text-muted);white-space:nowrap;max-width:140px;overflow:hidden;text-overflow:ellipsis;" title="${escapeHtml(sk.milestone.label || '')}">${escapeHtml(sk.milestone.label || 'Milestone')}</span>
               <div class="ms-track"><div class="ms-fill" style="width:${pct}%"></div></div>
-              <span style="font-family:monospace;color:var(--accent-gold);font-weight:800;white-space:nowrap;">${cur}/${tgt} ${escapeHtml(sk.milestone.unit || '')}</span>
-              ${cur < tgt ? `<button class="btn btn-sm btn-gold" data-ms-inc="${sk.id}" data-ms-step="${stepInc}" style="padding:2px 7px;font-size:10px;">+${stepInc}</button>` : `<span style="color:var(--accent-emerald);font-weight:900;">✓</span>`}
+              <span style="font-family:var(--font-mono);color:var(--accent-gold);font-weight:800;white-space:nowrap;">${cur}/${tgt} ${escapeHtml(sk.milestone.unit || '')}</span>
+              ${cur < tgt ? `<button class="btn btn-sm btn-gold" data-ms-inc="${sk.id}" data-ms-step="${stepInc}" style="padding:2px 7px;font-size:10px;">+${stepInc}</button>` : `<span style="color:var(--accent-emerald);font-weight:900;">${icon('check', 13)}</span>`}
             </div>
           `;
         }
@@ -472,13 +631,16 @@ export function renderApp(state, activeTrackerTab = 'today') {
                 <div class="skill-icon" style="overflow:hidden;">${iconMarkup}</div>
                 <div style="min-width:0">
                   <div class="skill-name">${escapeHtml(sk.name)}</div>
-                  <div class="skill-sub">${abLabel} · ${sk.xp} XP (${m.stars.toFixed(1)}/5)</div>
+                  <div class="skill-sub">${abLabel} · ${sk.xp} XP</div>
                 </div>
               </div>
               <div class="skill-right">
                 <div class="mastery-glyphs" title="${m.stars.toFixed(1)} / 5.0 · Next step at ${m.nextXp} XP">${glyphs}</div>
-                <button class="skill-del" data-delete-skill="${sk.id}" title="Remove skill">✕</button>
+                <button type="button" class="task-more-btn" data-skill-menu="${sk.id}" title="Skill actions">${icon('more', 14)}</button>
               </div>
+            </div>
+            <div class="skill-mastery-track" title="${masteryPct}% mastery (${m.stars.toFixed(1)}/5)">
+              <div class="skill-mastery-fill" style="width:${masteryPct}%"></div>
             </div>
             ${msHtml}
           </div>
@@ -498,9 +660,9 @@ export function renderApp(state, activeTrackerTab = 'today') {
           <div class="bounty-row ${b.claimed ? 'claimed' : ''}">
             <div style="min-width:0;">
               <div style="font-weight:800;color:var(--text-bright);">${escapeHtml(b.title)}</div>
-              <div style="font-size:10px;color:var(--text-muted);font-family:monospace;margin-top:2px;">+${abLabel} · +${b.xp} XP · +${b.gold} G</div>
+              <div style="font-size:10.5px;color:var(--text-muted);font-family:var(--font-mono);margin-top:2px;">+${abLabel} · +${b.xp} XP · +${b.gold} G</div>
             </div>
-            <button class="btn btn-sm ${b.claimed ? '' : 'btn-gold'}" data-claim-bounty="${b.id}" ${b.claimed ? 'disabled' : ''}>${b.claimed ? '✓' : 'Claim'}</button>
+            <button class="btn btn-sm ${b.claimed ? '' : 'btn-gold'}" data-claim-bounty="${b.id}" ${b.claimed ? 'disabled' : ''}>${b.claimed ? icon('check', 13) : 'Claim'}</button>
           </div>
         `;
       })
@@ -508,7 +670,7 @@ export function renderApp(state, activeTrackerTab = 'today') {
     const rerollBtn = document.getElementById('btn-reroll-bounties');
     if (rerollBtn) {
       rerollBtn.disabled = (bountiesData.rerollsUsed || 0) >= 1;
-      rerollBtn.textContent = (bountiesData.rerollsUsed || 0) >= 1 ? 'Rerolled' : '↻ Reroll';
+      rerollBtn.innerHTML = (bountiesData.rerollsUsed || 0) >= 1 ? 'Rerolled' : `${icon('refresh', 13)}<span>Reroll</span>`;
     }
   }
 
@@ -524,8 +686,8 @@ export function renderApp(state, activeTrackerTab = 'today') {
         .map(
           r => `
           <span class="routine-chip" data-run-routine="${r.id}" title="1-tap log routine">
-            ⚡ ${escapeHtml(r.title)}
-            <button type="button" class="skill-del" data-del-routine="${r.id}" style="padding:0 2px;font-size:11px;" title="Delete routine">✕</button>
+            ${icon('bolt', 12)} ${escapeHtml(r.title)}
+            <button type="button" class="skill-del" data-del-routine="${r.id}" style="padding:0 2px;font-size:11px;" title="Delete routine">${icon('x', 11)}</button>
           </span>
         `
         )
@@ -540,10 +702,13 @@ export function renderApp(state, activeTrackerTab = 'today') {
   });
 
   if (activeTrackerTab === 'log') {
-    if (state.logs.length === 0) {
+    const visibleLogs = abilityFilter
+      ? state.logs.filter(l => (l.abilities || []).includes(abilityFilter))
+      : state.logs;
+    if (visibleLogs.length === 0) {
       listEl.innerHTML = `<div class="empty-state">No history yet. Complete a task or log a setback to start your chronicle.</div>`;
     } else {
-      listEl.innerHTML = state.logs
+      listEl.innerHTML = visibleLogs
         .slice(0, 60)
         .map(entry => {
           const isPen = entry.type === 'penalty';
@@ -563,14 +728,14 @@ export function renderApp(state, activeTrackerTab = 'today') {
                 <div class="task-title">${escapeHtml(entry.title)}</div>
                 <div style="display:flex;align-items:center;gap:4px;">
                   <div class="task-xp" style="${isPen ? 'color:var(--accent-danger);' : ''}">${xpText}</div>
-                  ${isPen ? '' : `<button class="task-icon-btn" data-edit-log="${entry.id}" title="Edit title / relink skill &amp; stats">✎</button>`}
-                  <button class="skill-del" data-delete-log="${entry.id}" title="Delete &amp; reverse XP">✕</button>
+                  ${isPen ? '' : `<button class="task-more-btn" data-edit-log="${entry.id}" title="Edit title / relink skill &amp; stats">${icon('edit', 13)}</button>`}
+                  <button class="task-more-btn" data-delete-log="${entry.id}" title="Delete &amp; reverse XP" style="color:var(--accent-danger);">${icon('trash', 13)}</button>
                 </div>
               </div>
               <div class="task-meta">
                 <span class="tag ${isPen ? 'tag-penalty' : 'tag-rec'}">${isPen ? (entry.auto ? 'Auto Decay' : 'Penalty') : 'Completed'}</span>
                 ${abTags}${skTags}
-                <span style="margin-left:auto;font-size:10px;color:var(--text-muted);font-family:monospace;">${formatRelDate(entry.timestamp)}</span>
+                <span style="margin-left:auto;font-size:10px;color:var(--text-muted);font-family:var(--font-mono);">${formatRelDate(entry.timestamp)}</span>
               </div>
             </div>
           `;
@@ -580,8 +745,9 @@ export function renderApp(state, activeTrackerTab = 'today') {
     return;
   }
 
-  // Filter tasks for Today / Week / Recurring
+  // Filter tasks for Today / Week / Recurring (+ optional Interactive Radar Ability Filter)
   let filteredTasks = state.tasks.filter(t => {
+    if (abilityFilter && !(t.abilities || []).includes(abilityFilter)) return false;
     const st = getTaskStatus(t);
     if (activeTrackerTab === 'today') return st.isDueToday;
     if (activeTrackerTab === 'week') return st.isInThisWeek;
@@ -629,7 +795,7 @@ export function renderBossesPage(state) {
             .map(
               st => `
             <div class="boss-step ${st.done ? 'done' : ''}">
-              <button class="btn btn-sm ${st.done ? '' : 'btn-danger'}" data-boss-step="${b.id}|${st.id}" ${st.done || b.status !== 'active' ? 'disabled' : ''} style="padding:2px 7px;">${st.done ? '✓' : '⚔'}</button>
+              <button class="btn btn-sm ${st.done ? '' : 'btn-danger'}" data-boss-step="${b.id}|${st.id}" ${st.done || b.status !== 'active' ? 'disabled' : ''} style="padding:3px 7px;">${st.done ? icon('check', 12) : icon('sword', 12)}</button>
               <span>${escapeHtml(st.label)}</span>
             </div>`
             )
@@ -640,19 +806,19 @@ export function renderBossesPage(state) {
         <div class="boss-card ${b.status}">
           <div class="task-top">
             <div>
-              <div style="font-size:16px;font-weight:900;color:var(--text-bright);">⚔️ ${escapeHtml(b.title)}</div>
+              <div style="font-size:16px;font-weight:900;color:var(--text-bright);display:flex;align-items:center;gap:7px;">${icon('sword', 16)} ${escapeHtml(b.title)}</div>
               <div style="font-size:11px;color:var(--text-muted);margin-top:2px;">
                 ${abLabel}${sk ? ` · ${escapeHtml(sk.name)}` : ''} · Reward: <strong style="color:var(--accent-gold);">+${b.rewardXp} XP</strong>
               </div>
             </div>
             <div style="display:flex;align-items:center;gap:6px;">
               <span class="tag ${b.status === 'defeated' ? 'tag-due' : 'tag-overdue'}">${deadlineText}</span>
-              <button class="skill-del" data-delete-boss="${b.id}" title="Delete Boss">✕</button>
+              <button class="task-more-btn" data-delete-boss="${b.id}" title="Delete Boss" style="color:var(--accent-danger);">${icon('trash', 13)}</button>
             </div>
           </div>
 
           <div class="boss-hp-track"><div class="boss-hp-fill" style="width:${pct}%"></div></div>
-          <div style="display:flex;justify-content:space-between;font-family:monospace;font-size:11px;color:var(--text-muted);">
+          <div style="display:flex;justify-content:space-between;font-family:var(--font-mono);font-size:11px;color:var(--text-muted);">
             <span>HP: <strong style="color:var(--text-bright);">${b.hp} / ${b.maxHp}</strong> (${pct}%)</span>
             <span>Due: ${b.deadline}</span>
           </div>
@@ -662,8 +828,8 @@ export function renderBossesPage(state) {
           ${
             b.status === 'active'
               ? `<div style="display:flex;gap:8px;margin-top:10px;">
-                  <button class="btn btn-sm btn-danger" data-boss-strike="${b.id}|60">⚔ Strike (−60 HP)</button>
-                  <button class="btn btn-sm btn-gold" data-boss-strike="${b.id}|150">⚡ Heavy Strike (−150 HP)</button>
+                  <button class="btn btn-sm btn-danger" data-boss-strike="${b.id}|60">${icon('sword', 13)} Strike (−60 HP)</button>
+                  <button class="btn btn-sm btn-gold" data-boss-strike="${b.id}|150">${icon('bolt', 13)} Heavy Strike (−150 HP)</button>
                 </div>`
               : ''
           }
@@ -741,10 +907,10 @@ export function renderStatsPage(state) {
   const unlockedCount = Object.keys(state.achievements?.unlocked || {}).length;
 
   document.getElementById('stats-summary-row').innerHTML = `
-    <div class="vital-box"><div class="vital-label">Current Streak</div><div class="vital-value" style="color:var(--accent-gold);">🔥 ${liveStreak}d</div></div>
-    <div class="vital-box"><div class="vital-label">Focus Time</div><div class="vital-value">⏱ ${focusHrs}h</div></div>
-    <div class="vital-box"><div class="vital-label">Bosses Slain</div><div class="vital-value" style="color:var(--accent-danger);">⚔️ ${st.bossesDefeated || 0}</div></div>
-    <div class="vital-box"><div class="vital-label">Trophies</div><div class="vital-value" style="color:var(--accent-emerald);">★ ${unlockedCount}/${ACHIEVEMENTS.length}</div></div>
+    <div class="vital-box"><div class="vital-label">Current Streak</div><div class="vital-value" style="color:var(--accent-gold);">${icon('flame', 16)} ${liveStreak}d</div></div>
+    <div class="vital-box"><div class="vital-label">Focus Time</div><div class="vital-value">${icon('timer', 16)} ${focusHrs}h</div></div>
+    <div class="vital-box"><div class="vital-label">Bosses Slain</div><div class="vital-value" style="color:var(--accent-danger);">${icon('sword', 16)} ${st.bossesDefeated || 0}</div></div>
+    <div class="vital-box"><div class="vital-label">Trophies</div><div class="vital-value" style="color:var(--accent-emerald);">${icon('trophy', 16)} ${unlockedCount}/${ACHIEVEMENTS.length}</div></div>
   `;
 
   renderActivityHeatmap(document.getElementById('stats-heatmap'), state);
@@ -786,10 +952,10 @@ export function renderStatsPage(state) {
     const insights = computeCorrelationInsights(state);
     const factorsText = readiness.factors.length > 0 ? readiness.factors.join(' · ') : 'Baseline readiness';
     insightsEl.innerHTML = `
-      <div style="margin-bottom:10px;padding:9px 11px;background:var(--bg-input);border-left:3px solid var(--accent-gold);">
+      <div style="margin-bottom:10px;padding:9px 11px;background:var(--bg-input);border-left:3px solid var(--accent-gold);border-radius:7px;">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
-          <span class="readiness-pill ${readiness.status}">⚡ READINESS ${readiness.score}% · ${escapeHtml(readiness.label.toUpperCase())}</span>
-          <span style="font-size:10.5px;color:var(--text-muted);font-family:monospace;">${escapeHtml(factorsText)}</span>
+          <span class="readiness-pill ${readiness.status}">${icon('bolt', 13)} READINESS ${readiness.score}% · ${escapeHtml(readiness.label.toUpperCase())}</span>
+          <span style="font-size:10.5px;color:var(--text-muted);font-family:var(--font-mono);">${escapeHtml(factorsText)}</span>
         </div>
         <div style="font-size:11.5px;color:var(--text-muted);margin-top:6px;">${escapeHtml(readiness.advice)}</div>
       </div>
@@ -798,7 +964,7 @@ export function renderStatsPage(state) {
           .map(
             ins => `
             <div class="insight-card ${ins.tone || ''}">
-              <div class="insight-title">${ins.icon} ${escapeHtml(ins.title)}</div>
+              <div class="insight-title">${icon(ins.icon, 14)} ${escapeHtml(ins.title)}</div>
               <div class="insight-text">${escapeHtml(ins.text)}</div>
             </div>`
           )

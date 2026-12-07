@@ -155,13 +155,13 @@ export function buildSmartBriefing(state) {
       if (left <= 0) {
         alerts.push({
           severity: 'danger',
-          icon: '🔻',
+          icon: 'alert',
           text: `${ab.label} is decaying now (${idle}d idle) — log 1 quick task to stop it`,
         });
       } else if (left <= 2) {
         alerts.push({
           severity: 'warn',
-          icon: '⏳',
+          icon: 'clock',
           text: `${ab.label} decays in ${left}d`,
         });
       }
@@ -174,7 +174,7 @@ export function buildSmartBriefing(state) {
   if (streak >= 2 && !activeToday) {
     alerts.push({
       severity: 'warn',
-      icon: '🔥',
+      icon: 'flame',
       text: `${streak}-day streak at risk — complete 1 task today to keep it alive`,
     });
   }
@@ -190,7 +190,7 @@ export function buildSmartBriefing(state) {
       if (remaining > 0) {
         alerts.push({
           severity: remaining > daysLeftInWeek + 1 ? 'danger' : 'info',
-          icon: '🎯',
+          icon: 'target',
           text: `"${t.title}" needs ${remaining} more session${remaining > 1 ? 's' : ''} before Sunday`,
         });
       }
@@ -204,7 +204,7 @@ export function buildSmartBriefing(state) {
     if (left >= 0 && left <= 3) {
       alerts.push({
         severity: left <= 1 ? 'danger' : 'warn',
-        icon: '⚔️',
+        icon: 'sword',
         text: `Boss "${b.title}" ${left === 0 ? 'due TODAY' : `due in ${left}d`} (${b.currentHp}/${b.maxHp} HP)`,
       });
     }
@@ -282,14 +282,14 @@ export function computeCorrelationInsights(state) {
       const ratio = avgGood / avgShort;
       if (ratio >= 1.15) {
         insights.push({
-          icon: '😴',
+          icon: 'moon',
           title: 'Sleep Multiplier',
           text: `On days with 7h+ sleep, you average ${ratio.toFixed(1)}× more XP (${Math.round(avgGood)} vs ${Math.round(avgShort)} XP/day).`,
           tone: 'emerald',
         });
       } else {
         insights.push({
-          icon: '😴',
+          icon: 'moon',
           title: 'Sleep Resilience',
           text: `Your XP stays consistent even on short sleep (${Math.round(avgGood)} vs ${Math.round(avgShort)} XP/day), but aim for 7h+ to protect recovery.`,
           tone: 'gold',
@@ -307,7 +307,7 @@ export function computeCorrelationInsights(state) {
     if (avgW > avgR * 1.12 && avgW >= 30) {
       const pct = Math.round(((avgW - avgR) / Math.max(1, avgR)) * 100);
       insights.push({
-        icon: '🏋️',
+        icon: 'dumbbell',
         title: 'Training Boosts Focus',
         text: `Days when you train yield +${pct}% more Academics & Productivity XP than rest days.`,
         tone: 'emerald',
@@ -326,7 +326,7 @@ export function computeCorrelationInsights(state) {
     const best = activeWds[0];
     const worst = activeWds[activeWds.length - 1];
     insights.push({
-      icon: '📅',
+      icon: 'calendar',
       title: 'Weekly Rhythm',
       text: `${best.name} is your power day (~${Math.round(best.avg)} XP avg), while ${worst.name} is your slowest (~${Math.round(worst.avg)} XP).`,
       tone: 'primary',
@@ -337,9 +337,9 @@ export function computeCorrelationInsights(state) {
   const totalPeriodXp = periodTotals.morning + periodTotals.afternoon + periodTotals.evening;
   if (logs.length >= 6 && totalPeriodXp > 0) {
     const entries = [
-      { key: 'Morning (5am–12pm)', val: periodTotals.morning, icon: '🌅' },
-      { key: 'Afternoon (12pm–6pm)', val: periodTotals.afternoon, icon: '☀️' },
-      { key: 'Evening (6pm–12am)', val: periodTotals.evening, icon: '🌙' },
+      { key: 'Morning (5am–12pm)', val: periodTotals.morning, icon: 'sunrise' },
+      { key: 'Afternoon (12pm–6pm)', val: periodTotals.afternoon, icon: 'sun' },
+      { key: 'Evening (6pm–12am)', val: periodTotals.evening, icon: 'moon' },
     ].sort((a, b) => b.val - a.val);
     const pct = Math.round((entries[0].val / totalPeriodXp) * 100);
     insights.push({
@@ -352,7 +352,7 @@ export function computeCorrelationInsights(state) {
 
   if (insights.length === 0) {
     insights.push({
-      icon: '🧠',
+      icon: 'brain',
       title: 'Learning Your Patterns',
       text: 'Complete tasks across a few days (and sync Health Connect sleep/workouts) to unlock personal XP & energy correlations.',
       tone: 'primary',
@@ -396,7 +396,7 @@ export function getAdaptiveSuggestions(state) {
           taskId: t.id,
           action: 'level_up_goalpost',
           newTarget: target + 1,
-          icon: '📈',
+          icon: 'trendUp',
           title: `Level Up "${t.title}"`,
           desc: `You crushed ${target}x/week for 3 weeks straight! Bump target to ${target + 1}x/week?`,
           cta: `Bump to ${target + 1}x/wk`,
@@ -420,7 +420,7 @@ export function getAdaptiveSuggestions(state) {
               taskId: t.id,
               action: 'ease_difficulty',
               newDifficulty: nextDiff,
-              icon: '⚖️',
+              icon: 'scale',
               title: `Reduce Friction on "${t.title}"`,
               desc: `Only completed ${recentHits}× in 14 days. Lower to ${nextLabel} to rebuild momentum?`,
               cta: `Switch to ${nextLabel}`,
@@ -866,9 +866,9 @@ export function getTaskPreferredHour(task) {
 export function getTaskTimeBadge(task) {
   const hr = getTaskPreferredHour(task);
   if (hr === null) return null;
-  if (hr >= 5 && hr < 12) return { icon: '🌅', label: 'AM', hour: hr };
-  if (hr >= 12 && hr < 18) return { icon: '☀️', label: 'PM', hour: hr };
-  return { icon: '🌙', label: 'Eve', hour: hr };
+  if (hr >= 5 && hr < 12) return { icon: 'sunrise', label: 'AM', hour: hr };
+  if (hr >= 12 && hr < 18) return { icon: 'sun', label: 'PM', hour: hr };
+  return { icon: 'moon', label: 'Eve', hour: hr };
 }
 
 export function getHourDistance(a, b) {

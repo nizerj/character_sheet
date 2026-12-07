@@ -17,6 +17,7 @@ import {
   updateTask,
   togglePinTask,
   moveTaskOrder,
+  reorderTask,
   addRoutine,
   deleteRoutine,
   runRoutine,
@@ -46,7 +47,11 @@ import {
   renderStatsPage,
   renderReportMarkup,
   showToast,
+  spawnFloatingXp,
+  triggerXpShimmer,
+  hydrateStaticIcons,
 } from './ui.js';
+import { icon } from './icons.js';
 import { addShopItem, deleteShopItem, redeemShopItem } from './shop.js';
 import { generateDailyBounties, claimBounty } from './bounties.js';
 import { exportCharacterCardPng } from './cardExport.js';
@@ -115,17 +120,150 @@ let pendingLearnRule = null;
 let currentAutoPlan = null;
 let smartSyncChanges = 0;
 let smartSyncTimer = null;
+let briefingExpanded = false;
+let selectedRadarAbility = null;
+let abilityFilter = null;
+let statusFocusMode = window.innerWidth <= 780 ? 'today' : 'full';
+let qlDiffOverride = null;
+let pendingConfirmAction = null;
 let wizStep = 1;
 let wizPhotoDataUrl = null;
 let wizSkills = [];
 
 setAudioMuted(state.settings?.soundEnabled === false);
 
+// Haptic feedback (Android Capacitor Haptics or Web Vibration API)
+function haptic(kind = 'light') {
+  try {
+    const capH = window.Capacitor?.Plugins?.Haptics;
+    if (capH) {
+      if (kind === 'success') capH.notification?.({ type: 'SUCCESS' });
+      else if (kind === 'warning') capH.notification?.({ type: 'WARNING' });
+      else if (kind === 'medium') capH.impact?.({ style: 'MEDIUM' });
+      else capH.impact?.({ style: 'LIGHT' });
+      return;
+    }
+    if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+      const patterns = { light: 10, medium: 22, success: [18, 36, 28], warning: [28, 30] };
+      navigator.vibrate(patterns[kind] || 10);
+    }
+  } catch {}
+}
+
+function openConfirmSheet({ title, message, okLabel = 'Confirm', onConfirm }) {
+  pendingConfirmAction = onConfirm;
+  document.getElementById('confirm-title').textContent = title || 'Confirm Action';
+  document.getElementById('confirm-message').textContent = message || '';
+  document.getElementById('btn-confirm-ok').textContent = okLabel;
+  openModal('modal-confirm');
+}
+
+function deleteWithUndo(label, mutateFn) {
+  const snapshot = JSON.stringify(state);
+  const res = mutateFn();
+  if (res === false || res === null) return;
+  haptic('warning');
+  refreshCurrentView();
+  showToast(label, 'normal', {
+    undoLabel: 'Undo',
+    duration: 5500,
+    onUndo: () => {
+      state = normalizeState(JSON.parse(snapshot));
+      saveState(state);
+      haptic('light');
+      refreshCurrentView();
+      showToast('Restored!');
+    },
+  });
+}
+
+function closeActionPopover() {
+  const pop = document.getElementById('action-popover');
+  if (pop) {
+    pop.style.display = 'none';
+    pop.innerHTML = '';
+  }
+}
+
+function positionPopover(pop, anchorEl) {
+  const rect = anchorEl.getBoundingClientRect();
+  pop.style.display = 'flex';
+  const pw = pop.offsetWidth || 180;
+  const ph = pop.offsetHeight || 160;
+  let left = Math.min(window.innerWidth - pw - 10, Math.max(10, rect.right - pw));
+  let top = rect.bottom + 6;
+  if (top + ph > window.innerHeight - 16) {
+    top = Math.max(10, rect.top - ph - 6);
+  }
+  pop.style.left = `${left}px`;
+  pop.style.top = `${top}px`;
+}
+
+function openTaskPopover(taskId, anchorEl) {
+  const task = state.tasks.find(t => t.id === taskId);
+  if (!task) return;
+  const pop = document.getElementById('action-popover');
+  pop.innerHTML = `
+    <button type="button" class="popover-item" data-pin-task="${task.id}">${icon('pin', 14)} ${task.pinned ? 'Unpin Priority' : 'Pin Top Priority'}</button>
+    <button type="button" class="popover-item" data-edit-task="${task.id}">${icon('edit', 14)} Edit Task</button>
+    <button type="button" class="popover-item" data-move-task="${task.id}|-1">${icon('arrowUp', 14)} Move Up</button>
+    <button type="button" class="popover-item" data-move-task="${task.id}|1">${icon('arrowDown', 14)} Move Down</button>
+    <button type="button" class="popover-item danger" data-delete-task="${task.id}">${icon('trash', 14)} Delete Task</button>
+  `;
+  positionPopover(pop, anchorEl);
+}
+
+function openSkillPopover(skillId, anchorEl) {
+  const sk = state.skills.find(s => s.id === skillId);
+  if (!sk) return;
+  const pop = document.getElementById('action-popover');
+  pop.innerHTML = `
+    <button type="button" class="popover-item" data-pop-edit-skill="${sk.id}">${icon('edit', 14)} Edit Skill &amp; Keywords</button>
+    <button type="button" class="popover-item danger" data-delete-skill="${sk.id}">${icon('trash', 14)} Remove Skill</button>
+  `;
+  positionPopover(pop, anchorEl);
+}
+
+function setStatusFocusMode(mode) {
+  statusFocusMode = mode;
+  const grid = document.getElementById('view-status');
+  if (grid) {
+    if (mode === 'full') grid.removeAttribute('data-focus');
+    else grid.setAttribute('data-focus', mode);
+  }
+  document.querySelectorAll('[data-status-focus]').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.statusFocus === mode);
+  });
+}
+
+function renderMoreSheet() {
+  const grid = document.getElementById('more-sheet-grid');
+  if (!grid) return;
+  const items = [
+    { page: 'shop', label: 'Reward Shop', ic: 'shop' },
+    { page: 'trophies', label: 'Trophies', ic: 'trophy' },
+    { page: 'config', label: 'Settings', ic: 'sliders' },
+    { page: 'tutorial', label: 'Guide', ic: 'help' },
+  ];
+  grid.innerHTML = items
+    .map(
+      it => `
+      <button type="button" class="more-sheet-tile ${activePage === it.page ? 'active' : ''}" data-more-dest="${it.page}">
+        ${icon(it.ic, 24)}
+        <span>${it.label}</span>
+      </button>`
+    )
+    .join('');
+}
+
 function openModal(id) {
+  closeActionPopover();
+  document.getElementById('mobile-fab-wrap')?.classList.remove('open');
   document.getElementById(id).classList.add('open');
 }
 
 function closeAllModals() {
+  closeActionPopover();
   document.querySelectorAll('.modal-backdrop.open').forEach(el => {
     if (el.id === 'modal-setup' && !state.setupCompleted) return;
     el.classList.remove('open');
@@ -133,12 +271,21 @@ function closeAllModals() {
 }
 
 function refreshCurrentView() {
-  renderApp(state, activeTrackerTab);
+  const scrollY = window.scrollY;
+  renderApp(state, activeTrackerTab, {
+    briefingExpanded,
+    selectedRadarAbility,
+    abilityFilter,
+  });
+  setStatusFocusMode(statusFocusMode);
   if (activePage === 'bosses') renderBossesPage(state);
   else if (activePage === 'shop') renderShopPage(state);
   else if (activePage === 'trophies') renderTrophiesPage(state, activeAchCategory);
   else if (activePage === 'stats') renderStatsPage(state);
   else if (activePage === 'config') populateConfigPage();
+  if (Math.abs(window.scrollY - scrollY) > 4) {
+    window.scrollTo(0, scrollY);
+  }
 }
 
 function checkAchievementsAndNotify() {
@@ -161,10 +308,13 @@ function checkAchievementsAndNotify() {
 }
 
 function handleXpCelebration(res, label) {
+  triggerXpShimmer();
   if (res.balancedComboTriggered) {
-    showToast(`⚡ BALANCED DAY COMBO! +${res.comboBonus} Bonus XP!`);
+    haptic('success');
+    showToast(`BALANCED DAY COMBO! +${res.comboBonus} Bonus XP!`);
   }
   if (res.leveledUp) {
+    haptic('success');
     sfx.levelUp();
     showCutIn({
       kicker: 'LEVEL UP',
@@ -174,6 +324,7 @@ function handleXpCelebration(res, label) {
     });
   }
   if (res.rankUps && res.rankUps.length > 0) {
+    haptic('success');
     sfx.rankUp();
     showCutIn({
       kicker: 'RANK UP',
@@ -187,9 +338,10 @@ function handleXpCelebration(res, label) {
 
 function celebrateBrokenPrs(prRes) {
   if (!prRes || !Array.isArray(prRes.broken) || prRes.broken.length === 0) return;
+  haptic('success');
   sfx.rankUp();
   const names = prRes.broken.map(b => b.label).join(' · ');
-  showToast(`🏆 NEW PERSONAL RECORD! ${names} (+${prRes.bonusXp} XP · +${prRes.bonusGold} G)`);
+  showToast(`NEW PERSONAL RECORD! ${names} (+${prRes.bonusXp} XP · +${prRes.bonusGold} G)`);
 }
 
 function renderLearnRuleBanner() {
@@ -202,7 +354,7 @@ function renderLearnRuleBanner() {
   }
   el.style.display = 'flex';
   el.innerHTML = `
-    <span>🧠 Always auto-link <strong>"${escapeHtml(pendingLearnRule.keyword)}"</strong> → <strong>${escapeHtml(pendingLearnRule.skillName)}</strong>?</span>
+    <span>${icon('brain', 14)} Always auto-link <strong>"${escapeHtml(pendingLearnRule.keyword)}"</strong> → <strong>${escapeHtml(pendingLearnRule.skillName)}</strong>?</span>
     <div style="display:flex;gap:6px;">
       <button type="button" class="btn btn-sm btn-gold" data-learn-yes>Yes, Learn</button>
       <button type="button" class="btn btn-sm" data-learn-no>No</button>
@@ -313,16 +465,30 @@ function closeMobileDrawer() {
 
 function switchPage(page) {
   activePage = page;
+  closeActionPopover();
+  document.getElementById('mobile-fab-wrap')?.classList.remove('open');
   ['status', 'bosses', 'shop', 'trophies', 'stats', 'config'].forEach(p => {
     const el = document.getElementById(`view-${p}`);
     if (!el) return;
-    if (p === page) el.style.display = p === 'status' ? 'grid' : 'block';
-    else el.style.display = 'none';
+    if (p === page) {
+      el.style.display = p === 'status' ? 'grid' : 'block';
+      el.classList.remove('view-animate');
+      void el.offsetWidth;
+      el.classList.add('view-animate');
+    } else {
+      el.style.display = 'none';
+    }
   });
   document.querySelectorAll('[data-page]').forEach(b => b.classList.toggle('active', b.dataset.page === page));
+  const morePages = new Set(['shop', 'trophies', 'config']);
+  document.querySelectorAll('[data-bnav]').forEach(b => {
+    const target = b.dataset.bnav;
+    b.classList.toggle('active', target === page || (target === 'more' && morePages.has(page)));
+  });
   const mobLabel = document.getElementById('mobile-nav-label');
-  if (mobLabel) mobLabel.textContent = `☰ ${page.toUpperCase()}`;
+  if (mobLabel) mobLabel.textContent = page.toUpperCase();
   closeMobileDrawer();
+  haptic('light');
   sfx.click();
   refreshCurrentView();
 }
@@ -629,6 +795,11 @@ function populateConfigPage() {
   document.getElementById('setting-sound').checked = state.settings.soundEnabled !== false;
   document.getElementById('setting-reminder').checked = Boolean(state.settings.reminderEnabled);
   document.getElementById('setting-reminder-time').value = state.settings.reminderTime || '20:00';
+  const dens = state.settings.density || 'comfortable';
+  document.getElementById('btn-density-comfortable')?.classList.toggle('active', dens === 'comfortable');
+  document.getElementById('btn-density-compact')?.classList.toggle('active', dens === 'compact');
+  const rmEl = document.getElementById('setting-reduced-motion');
+  if (rmEl) rmEl.checked = Boolean(state.settings.reducedMotion);
 
   document.getElementById('grace-days-grid').innerHTML = ABILITIES.map(ab => {
     const val = state.settings.graceDays[ab.id] ?? ab.defaultGraceDays;
@@ -693,29 +864,127 @@ function bindEvents() {
     const next = state.settings.smartSortEnabled === false;
     state.settings.smartSortEnabled = next;
     saveState(state);
+    haptic('light');
     sfx.click();
     refreshCurrentView();
-    showToast(next ? '🕒 Time-of-Day Smart Sorting enabled' : '⇅ Switched to Manual task order');
+    showToast(next ? 'Time-of-Day Smart Sorting enabled' : 'Switched to Manual task order');
   });
   document.getElementById('btn-auto-plan-add-all').addEventListener('click', () => {
     if (!currentAutoPlan || !currentAutoPlan.proposals.length) return;
     currentAutoPlan.proposals.forEach(p => addTask(state, p));
     closeAllModals();
+    haptic('medium');
     sfx.taskDone();
     refreshCurrentView();
-    showToast(`🧠 Added ${currentAutoPlan.proposals.length} focus quests to your schedule!`);
+    showToast(`Added ${currentAutoPlan.proposals.length} focus quests to your schedule!`);
   });
 
-  // Natural-Language Quick Log Bar (live preview + 1-tap instant log)
+  // Custom In-App Confirm Sheet OK button
+  document.getElementById('btn-confirm-ok').addEventListener('click', () => {
+    const fn = pendingConfirmAction;
+    pendingConfirmAction = null;
+    closeAllModals();
+    if (typeof fn === 'function') fn();
+  });
+
+  // Sticky Compact HUD on scroll
+  const stickyHud = document.getElementById('sticky-hud');
+  const topbarEl = document.getElementById('main-topbar');
+  if (stickyHud && topbarEl && 'IntersectionObserver' in window) {
+    const obs = new IntersectionObserver(
+      entries => {
+        const hidden = !entries[0].isIntersecting;
+        stickyHud.classList.toggle('visible', hidden);
+        stickyHud.setAttribute('aria-hidden', hidden ? 'false' : 'true');
+      },
+      { threshold: 0 }
+    );
+    obs.observe(topbarEl);
+  }
+  document.getElementById('sticky-gold')?.addEventListener('click', () => switchPage('shop'));
+
+  // Density & Reduced Motion controls (CONFIG)
+  document.getElementById('btn-density-comfortable')?.addEventListener('click', () => {
+    state.settings.density = 'comfortable';
+    saveState(state);
+    refreshCurrentView();
+    showToast('Density: Comfortable');
+  });
+  document.getElementById('btn-density-compact')?.addEventListener('click', () => {
+    state.settings.density = 'compact';
+    saveState(state);
+    refreshCurrentView();
+    showToast('Density: Compact');
+  });
+  document.getElementById('setting-reduced-motion')?.addEventListener('change', e => {
+    state.settings.reducedMotion = e.target.checked;
+    saveState(state);
+    refreshCurrentView();
+    showToast(e.target.checked ? 'Reduced motion enabled' : 'Full animations enabled');
+  });
+
+  // Mobile Bottom Nav & FAB Speed-Dial
+  document.querySelectorAll('[data-bnav]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const target = btn.dataset.bnav;
+      if (target === 'more') {
+        renderMoreSheet();
+        openModal('modal-mobile-more');
+      } else {
+        switchPage(target);
+      }
+    });
+  });
+
+  document.getElementById('btn-mobile-fab')?.addEventListener('click', e => {
+    e.stopPropagation();
+    haptic('light');
+    document.getElementById('mobile-fab-wrap')?.classList.toggle('open');
+  });
+
+  document.querySelectorAll('[data-fab-action]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.getElementById('mobile-fab-wrap')?.classList.remove('open');
+      haptic('light');
+      const act = btn.dataset.fabAction;
+      if (act === 'task') openTask();
+      else if (act === 'focus') { populateTimerModal(); openModal('modal-timer'); }
+      else if (act === 'penalty') openPenalty();
+      else if (act === 'quicklog') {
+        if (activePage !== 'status') switchPage('status');
+        if (window.innerWidth <= 780) setStatusFocusMode('today');
+        const input = document.getElementById('quick-log-input');
+        input?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        setTimeout(() => input?.focus(), 200);
+      }
+    });
+  });
+
+  // Ctrl+K / Cmd+K Quick Log Command Bar shortcut + Escape closes popovers/FAB
+  document.addEventListener('keydown', e => {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+      e.preventDefault();
+      if (activePage !== 'status') switchPage('status');
+      if (statusFocusMode === 'character') setStatusFocusMode(window.innerWidth <= 780 ? 'today' : 'full');
+      document.getElementById('quick-log-input')?.focus();
+    } else if (e.key === 'Escape') {
+      closeActionPopover();
+      document.getElementById('mobile-fab-wrap')?.classList.remove('open');
+    }
+  });
+
+  // Natural-Language Quick Log Command Bar (live clickable preview + 1-tap instant log)
   const qlInput = document.getElementById('quick-log-input');
   const qlPreview = document.getElementById('quick-log-preview');
-  qlInput.addEventListener('input', () => {
+  const renderQuickLogPreview = () => {
     const parsed = parseQuickLog(qlInput.value, state);
     if (!parsed) {
       qlPreview.style.display = 'none';
+      qlDiffOverride = null;
       return;
     }
-    const diff = DIFFICULTIES.find(d => d.id === parsed.difficultyId) || DIFFICULTIES[1];
+    const effectiveDiffId = qlDiffOverride || parsed.difficultyId;
+    const diff = DIFFICULTIES.find(d => d.id === effectiveDiffId) || DIFFICULTIES[1];
     const absText = parsed.abilityIds.map(id => ABILITIES.find(a => a.id === id)?.short || id).join(', ');
     const skText = parsed.skillIds
       .map(id => state.skills.find(s => s.id === id)?.name)
@@ -723,18 +992,35 @@ function bindEvents() {
       .join(', ');
     qlPreview.style.display = 'flex';
     qlPreview.innerHTML = `
-      <span class="tag ${diff.tagClass}">${diff.label} (+${diff.xp} XP)</span>
+      <button type="button" class="tag ${diff.tagClass} ql-chip-btn" id="btn-ql-cycle-diff" title="Click to change difficulty">${diff.label} (+${diff.xp} XP)</button>
       <span class="tag tag-stat">+${escapeHtml(absText)}</span>
       ${skText ? `<span class="tag tag-skill">+${escapeHtml(skText)}</span>` : ''}
+      <span style="margin-left:auto;font-size:10px;color:var(--text-muted);">Enter to log</span>
     `;
+  };
+  qlInput.addEventListener('input', () => {
+    qlDiffOverride = null;
+    renderQuickLogPreview();
+  });
+  qlPreview.addEventListener('click', e => {
+    if (e.target.closest('#btn-ql-cycle-diff')) {
+      const parsed = parseQuickLog(qlInput.value, state);
+      const cur = qlDiffOverride || parsed?.difficultyId || 'medium';
+      const idx = DIFFICULTIES.findIndex(d => d.id === cur);
+      qlDiffOverride = DIFFICULTIES[(idx + 1) % DIFFICULTIES.length].id;
+      haptic('light');
+      renderQuickLogPreview();
+    }
   });
   document.getElementById('quick-log-form').addEventListener('submit', e => {
     e.preventDefault();
     const parsed = parseQuickLog(qlInput.value, state);
     if (!parsed) return;
+    const diffId = qlDiffOverride || parsed.difficultyId;
+    const rect = qlInput.getBoundingClientRect();
     const res = applyXpGain(state, {
       title: parsed.title,
-      difficultyId: parsed.difficultyId,
+      difficultyId: diffId,
       abilityIds: parsed.abilityIds,
       skillIds: parsed.skillIds,
     });
@@ -747,10 +1033,13 @@ function bindEvents() {
       checkXpTotals: true,
     });
     qlInput.value = '';
+    qlDiffOverride = null;
     qlPreview.style.display = 'none';
+    haptic('medium');
     sfx.taskDone();
+    spawnFloatingXp(`+${res.gainedTotalXp} XP`, rect.left + rect.width * 0.65, rect.top);
     refreshCurrentView();
-    showToast(`⚡ Quick Logged "${parsed.title}" (+${res.gainedTotalXp} XP)`);
+    showToast(`Quick Logged "${parsed.title}" (+${res.gainedTotalXp} XP)`);
     bossHits.forEach(h => {
       if (h.defeated) {
         sfx.bossWin();
@@ -760,6 +1049,144 @@ function bindEvents() {
     celebrateBrokenPrs(prRes);
     handleXpCelebration(res, parsed.title);
     scheduleSmartDriveSync();
+  });
+
+  // Swipe-to-Complete / Swipe-to-Edit & Drag-and-Drop Reordering on Task Cards
+  const taskListEl = document.getElementById('task-list');
+  let dragTaskId = null;
+
+  taskListEl.addEventListener('dragstart', e => {
+    const card = e.target.closest('.task-card[data-task-id]');
+    if (!card) return;
+    dragTaskId = card.dataset.taskId;
+    card.classList.add('dragging');
+    e.dataTransfer.effectAllowed = 'move';
+    try { e.dataTransfer.setData('text/plain', dragTaskId); } catch {}
+  });
+  taskListEl.addEventListener('dragover', e => {
+    if (!dragTaskId) return;
+    const card = e.target.closest('.task-card[data-task-id]');
+    if (!card || card.dataset.taskId === dragTaskId) return;
+    e.preventDefault();
+    taskListEl.querySelectorAll('.task-card.drag-over').forEach(c => c.classList.remove('drag-over'));
+    card.classList.add('drag-over');
+  });
+  taskListEl.addEventListener('drop', e => {
+    const card = e.target.closest('.task-card[data-task-id]');
+    if (!card || !dragTaskId) return;
+    e.preventDefault();
+    const targetId = card.dataset.taskId;
+    if (targetId && targetId !== dragTaskId) {
+      if (activeTrackerTab === 'today' && state.settings.smartSortEnabled !== false) {
+        state.settings.smartSortEnabled = false;
+      }
+      if (reorderTask(state, dragTaskId, targetId)) {
+        haptic('light');
+        sfx.click();
+        refreshCurrentView();
+      }
+    }
+    dragTaskId = null;
+  });
+  taskListEl.addEventListener('dragend', () => {
+    dragTaskId = null;
+    taskListEl.querySelectorAll('.task-card.dragging, .task-card.drag-over').forEach(c => {
+      c.classList.remove('dragging', 'drag-over');
+    });
+  });
+
+  // Touch Swipe (Right = Complete, Left = Edit) + Touch Drag Handle Reorder
+  let swipeState = null;
+  let touchDragId = null;
+  taskListEl.addEventListener('touchstart', e => {
+    if (e.touches.length !== 1) return;
+    const handle = e.target.closest('[data-drag-handle]');
+    if (handle) {
+      touchDragId = handle.dataset.dragHandle;
+      handle.closest('.task-card')?.classList.add('dragging');
+      haptic('light');
+      return;
+    }
+    const card = e.target.closest('.task-card[data-task-id]');
+    if (!card || e.target.closest('button')) return;
+    swipeState = {
+      id: card.dataset.taskId,
+      card,
+      bg: card.parentElement?.querySelector('.task-swipe-bg'),
+      startX: e.touches[0].clientX,
+      startY: e.touches[0].clientY,
+      dx: 0,
+      locked: false,
+    };
+  }, { passive: true });
+
+  taskListEl.addEventListener('touchmove', e => {
+    if (touchDragId) {
+      e.preventDefault();
+      const pt = e.touches[0];
+      const under = document.elementFromPoint(pt.clientX, pt.clientY)?.closest('.task-card[data-task-id]');
+      taskListEl.querySelectorAll('.task-card.drag-over').forEach(c => c.classList.remove('drag-over'));
+      if (under && under.dataset.taskId !== touchDragId) under.classList.add('drag-over');
+      return;
+    }
+    if (!swipeState) return;
+    const dx = e.touches[0].clientX - swipeState.startX;
+    const dy = e.touches[0].clientY - swipeState.startY;
+    if (!swipeState.locked) {
+      if (Math.abs(dy) > Math.abs(dx) && Math.abs(dy) > 10) {
+        swipeState = null;
+        return;
+      }
+      if (Math.abs(dx) > 12) {
+        swipeState.locked = true;
+        swipeState.card.classList.add('swiping');
+      }
+    }
+    if (swipeState.locked) {
+      swipeState.dx = Math.max(-110, Math.min(110, dx));
+      swipeState.card.style.transform = `translateX(${swipeState.dx}px)`;
+      if (swipeState.bg) {
+        swipeState.bg.classList.toggle('swiping-right', swipeState.dx > 20);
+        swipeState.bg.classList.toggle('swiping-left', swipeState.dx < -20);
+      }
+    }
+  }, { passive: false });
+
+  taskListEl.addEventListener('touchend', e => {
+    if (touchDragId) {
+      const over = taskListEl.querySelector('.task-card.drag-over');
+      const targetId = over?.dataset.taskId;
+      taskListEl.querySelectorAll('.task-card.dragging, .task-card.drag-over').forEach(c => {
+        c.classList.remove('dragging', 'drag-over');
+      });
+      if (targetId && targetId !== touchDragId) {
+        if (activeTrackerTab === 'today' && state.settings.smartSortEnabled !== false) {
+          state.settings.smartSortEnabled = false;
+        }
+        if (reorderTask(state, touchDragId, targetId)) {
+          haptic('medium');
+          sfx.click();
+          refreshCurrentView();
+        }
+      }
+      touchDragId = null;
+      return;
+    }
+    if (!swipeState) return;
+    const { id, card, bg, dx } = swipeState;
+    card.classList.remove('swiping');
+    card.style.transform = '';
+    bg?.classList.remove('swiping-right', 'swiping-left');
+    swipeState = null;
+
+    if (dx > 68) {
+      const btn = card.querySelector('[data-complete-task]');
+      if (btn && !btn.disabled) btn.click();
+    } else if (dx < -68) {
+      haptic('light');
+      populateTaskModal(id);
+      openModal('modal-task');
+    }
   });
   document.getElementById('btn-open-shop-item').addEventListener('click', () => {
     document.getElementById('shop-item-name').value = '';
@@ -1065,6 +1492,92 @@ function bindEvents() {
 
   // --- GLOBAL DELEGATED CLICKS ---
   document.body.addEventListener('click', e => {
+    // Close open popovers & FAB when clicking outside them
+    if (!e.target.closest('#action-popover') && !e.target.closest('[data-task-menu]') && !e.target.closest('[data-skill-menu]')) {
+      closeActionPopover();
+    }
+    if (!e.target.closest('#mobile-fab-wrap')) {
+      document.getElementById('mobile-fab-wrap')?.classList.remove('open');
+    }
+
+    // Collapsible Smart Briefing toggle
+    if (e.target.closest('#btn-toggle-briefing')) {
+      briefingExpanded = !briefingExpanded;
+      haptic('light');
+      refreshCurrentView();
+      return;
+    }
+
+    // Status Focus Mode Switcher (Today / Character / Full)
+    const focusBtn = e.target.closest('[data-status-focus]');
+    if (focusBtn) {
+      setStatusFocusMode(focusBtn.dataset.statusFocus);
+      haptic('light');
+      sfx.click();
+      return;
+    }
+
+    // Interactive Radar Axis / Ability Mini click -> inspect & highlight
+    const radarHit = e.target.closest('[data-radar-ability]');
+    if (radarHit) {
+      const abId = radarHit.dataset.radarAbility;
+      selectedRadarAbility = selectedRadarAbility === abId ? null : abId;
+      haptic('light');
+      sfx.click();
+      refreshCurrentView();
+      return;
+    }
+
+    // Toggle Ability Filter on Tasks & Skills
+    const filterToggle = e.target.closest('[data-toggle-ability-filter]');
+    if (filterToggle) {
+      const abId = filterToggle.dataset.toggleAbilityFilter;
+      abilityFilter = abilityFilter === abId ? null : abId;
+      haptic('light');
+      sfx.click();
+      refreshCurrentView();
+      return;
+    }
+    if (e.target.closest('#btn-clear-ability-filter')) {
+      abilityFilter = null;
+      selectedRadarAbility = null;
+      refreshCurrentView();
+      return;
+    }
+
+    // Mobile "More" Bottom Sheet navigation
+    const moreDest = e.target.closest('[data-more-dest]');
+    if (moreDest) {
+      const dest = moreDest.dataset.moreDest;
+      closeAllModals();
+      if (dest === 'tutorial') openSetupWizard(true);
+      else switchPage(dest);
+      return;
+    }
+
+    // Task & Skill ⋯ Action Popovers
+    const taskMenuBtn = e.target.closest('[data-task-menu]');
+    if (taskMenuBtn) {
+      e.stopPropagation();
+      haptic('light');
+      openTaskPopover(taskMenuBtn.dataset.taskMenu, taskMenuBtn);
+      return;
+    }
+    const skillMenuBtn = e.target.closest('[data-skill-menu]');
+    if (skillMenuBtn) {
+      e.stopPropagation();
+      haptic('light');
+      openSkillPopover(skillMenuBtn.dataset.skillMenu, skillMenuBtn);
+      return;
+    }
+    const popEditSkill = e.target.closest('[data-pop-edit-skill]');
+    if (popEditSkill) {
+      closeActionPopover();
+      populateSkillModal(popEditSkill.dataset.popEditSkill);
+      openModal('modal-skill');
+      return;
+    }
+
     const presetBtn = e.target.closest('[data-preset-skill]');
     if (presetBtn) {
       const [name, linkedAbility] = presetBtn.dataset.presetSkill.split('|');
@@ -1173,13 +1686,11 @@ function bindEvents() {
       return;
     }
 
-    // Delete Boss
+    // Delete Boss (with 5.5s Undo!)
     const delBossBtn = e.target.closest('[data-delete-boss]');
     if (delBossBtn) {
-      if (confirm('Delete this Boss Fight?')) {
-        deleteBoss(state, delBossBtn.dataset.deleteBoss);
-        refreshCurrentView();
-      }
+      const b = state.bosses.find(x => x.id === delBossBtn.dataset.deleteBoss);
+      deleteWithUndo(`Removed Boss "${b?.title || 'Boss'}"`, () => deleteBoss(state, delBossBtn.dataset.deleteBoss));
       return;
     }
 
@@ -1191,86 +1702,99 @@ function bindEvents() {
       return;
     }
 
-    // Tracker tab switch
+    // Tracker tab switch (with smooth transition)
     const tabBtn = e.target.closest('[data-tracker-tab]');
     if (tabBtn) {
       activeTrackerTab = tabBtn.dataset.trackerTab;
+      haptic('light');
       sfx.click();
-      renderApp(state, activeTrackerTab);
+      refreshCurrentView();
+      const tl = document.getElementById('task-list');
+      if (tl) {
+        tl.classList.remove('view-animate');
+        void tl.offsetWidth;
+        tl.classList.add('view-animate');
+      }
       return;
     }
 
     // Claim Daily Bounty
     const claimBty = e.target.closest('[data-claim-bounty]');
     if (claimBty) {
+      const rect = claimBty.getBoundingClientRect();
       const res = claimBounty(state, claimBty.dataset.claimBounty);
       if (res) {
+        haptic('medium');
         sfx.taskDone();
+        spawnFloatingXp(`+${res.gainedTotalXp} XP`, rect.left + rect.width / 2, rect.top);
         refreshCurrentView();
-        showToast(`🎯 Bounty claimed! +${res.gainedTotalXp} XP · +${res.goldEarned} G`);
+        showToast(`Bounty claimed! +${res.gainedTotalXp} XP · +${res.goldEarned} G`);
         handleXpCelebration(res, res.bounty.title);
       }
       return;
     }
 
-    // Delete or 1-Tap Run Quick Routine
+    // Delete or 1-Tap Run Quick Routine (with 5.5s Undo!)
     const delRtn = e.target.closest('[data-del-routine]');
     if (delRtn) {
       e.stopPropagation();
-      if (confirm('Delete this Quick Routine?')) {
-        deleteRoutine(state, delRtn.dataset.delRoutine);
-        refreshCurrentView();
-      }
+      const r = (state.routines || []).find(x => x.id === delRtn.dataset.delRoutine);
+      deleteWithUndo(`Deleted routine "${r?.title || 'Routine'}"`, () => deleteRoutine(state, delRtn.dataset.delRoutine));
       return;
     }
     const runRtn = e.target.closest('[data-run-routine]');
     if (runRtn) {
+      const rect = runRtn.getBoundingClientRect();
       const res = runRoutine(state, runRtn.dataset.runRoutine);
       if (res) {
+        haptic('medium');
         sfx.taskDone();
+        spawnFloatingXp(`+${res.gainedTotalXp} XP`, rect.left + rect.width / 2, rect.top);
         applyTaskDamageToMatchingBosses(state, res.routine.abilities, res.routine.skillIds, res.gainedTotalXp);
         refreshCurrentView();
-        showToast(`⚡ ${res.routine.title}: +${res.gainedTotalXp} XP · +${res.goldEarned} G`);
+        showToast(`${res.routine.title}: +${res.gainedTotalXp} XP · +${res.goldEarned} G`);
         handleXpCelebration(res, res.routine.title);
       }
       return;
     }
 
-    // Shop Redeem & Delete
+    // Shop Redeem & Delete (with 5.5s Undo!)
     const redeemBtn = e.target.closest('[data-redeem-shop]');
     if (redeemBtn) {
       const res = redeemShopItem(state, redeemBtn.dataset.redeemShop);
       if (!res.ok) { showToast(res.error, 'danger'); return; }
+      haptic('success');
       sfx.achievement();
       refreshCurrentView();
-      showToast(`🪙 Redeemed "${res.item.name}" (−${res.item.cost} G)!`);
+      showToast(`Redeemed "${res.item.name}" (−${res.item.cost} G)!`);
       return;
     }
     const delShop = e.target.closest('[data-del-shop]');
     if (delShop) {
-      if (confirm('Remove this reward from the Shop?')) {
-        deleteShopItem(state, delShop.dataset.delShop);
-        refreshCurrentView();
-      }
+      const it = (state.shopItems || []).find(x => x.id === delShop.dataset.delShop);
+      deleteWithUndo(`Removed "${it?.name || 'Reward'}" from Shop`, () => deleteShopItem(state, delShop.dataset.delShop));
       return;
     }
 
-    // Task Pin, Edit & Reorder
+    // Task Pin, Edit & Reorder (from ⋯ Action Popover)
     const pinBtn = e.target.closest('[data-pin-task]');
     if (pinBtn) {
+      closeActionPopover();
       const res = togglePinTask(state, pinBtn.dataset.pinTask);
       if (!res.ok && res.error) showToast(res.error, 'danger');
-      else { sfx.click(); refreshCurrentView(); }
+      else { haptic('light'); sfx.click(); refreshCurrentView(); }
       return;
     }
     const editTaskBtn = e.target.closest('[data-edit-task]');
     if (editTaskBtn) {
+      closeActionPopover();
       populateTaskModal(editTaskBtn.dataset.editTask);
       openModal('modal-task');
       return;
     }
     const moveTaskBtn = e.target.closest('[data-move-task]');
     if (moveTaskBtn) {
+      closeActionPopover();
       const [tid, dir] = moveTaskBtn.dataset.moveTask.split('|');
       let switchedManual = false;
       if (activeTrackerTab === 'today' && state.settings.smartSortEnabled !== false) {
@@ -1279,9 +1803,10 @@ function bindEvents() {
       }
       if (moveTaskOrder(state, tid, Number(dir)) || switchedManual) {
         saveState(state);
+        haptic('light');
         sfx.click();
         refreshCurrentView();
-        if (switchedManual) showToast('⇅ Switched to Manual task order');
+        if (switchedManual) showToast('Switched to Manual task order');
       }
       return;
     }
@@ -1366,13 +1891,19 @@ function bindEvents() {
       return;
     }
 
-    // Complete task (1-click)
+    // Complete task (1-click or swipe right)
     const completeBtn = e.target.closest('[data-complete-task]');
     if (completeBtn) {
+      const rect = completeBtn.getBoundingClientRect();
       const taskObj = state.tasks.find(t => t.id === completeBtn.dataset.completeTask);
       const res = completeTask(state, completeBtn.dataset.completeTask);
       if (!res) return;
+      haptic('medium');
       sfx.taskDone();
+      spawnFloatingXp(`+${res.gainedTotalXp} XP`, rect.left + 44, rect.top);
+      if (res.goldEarned > 0) {
+        setTimeout(() => spawnFloatingXp(`+${res.goldEarned} G`, rect.left + 84, rect.top + 8, true), 110);
+      }
 
       // Deal automatic damage to any active Boss linked to the same ability or skill!
       const bossHits = taskObj
@@ -1382,7 +1913,7 @@ function bindEvents() {
 
       refreshCurrentView();
       if (res.goalpostBonusTriggered) {
-        showToast(`★ GOALPOST QUOTA REACHED! +${res.gainedTotalXp} XP (with Bonus!)`);
+        showToast(`GOALPOST QUOTA REACHED! +${res.gainedTotalXp} XP (with Bonus!)`);
       } else {
         showToast(`+${res.gainedTotalXp} XP · ${res.taskTitle}`);
       }
@@ -1391,7 +1922,7 @@ function bindEvents() {
           sfx.bossWin();
           showCutIn({ kicker: 'BOSS DEFEATED!', title: h.boss.title, subtitle: `+${h.rewardXp} Bonus XP`, variant: 'gold' });
         } else {
-          showToast(`⚔️ −${h.dmg} HP dealt to Boss "${h.boss.title}"!`);
+          showToast(`−${h.dmg} HP dealt to Boss "${h.boss.title}"!`);
         }
       });
       celebrateBrokenPrs(prRes);
@@ -1400,13 +1931,12 @@ function bindEvents() {
       return;
     }
 
-    // Delete task
+    // Delete task (with 5.5s Undo!)
     const delTaskBtn = e.target.closest('[data-delete-task]');
     if (delTaskBtn) {
-      if (confirm('Delete this task?')) {
-        deleteTask(state, delTaskBtn.dataset.deleteTask);
-        refreshCurrentView();
-      }
+      closeActionPopover();
+      const t = state.tasks.find(x => x.id === delTaskBtn.dataset.deleteTask);
+      deleteWithUndo(`Deleted "${t?.title || 'Task'}"`, () => deleteTask(state, delTaskBtn.dataset.deleteTask));
       return;
     }
 
@@ -1419,30 +1949,26 @@ function bindEvents() {
       return;
     }
 
-    // Delete log entry & reverse XP
+    // Delete log entry & reverse XP (with 5.5s Undo!)
     const delLogBtn = e.target.closest('[data-delete-log]');
     if (delLogBtn) {
-      if (confirm('Delete this log entry and reverse its XP?')) {
-        const res = deleteLogEntry(state, delLogBtn.dataset.deleteLog);
-        if (res) {
-          refreshCurrentView();
-          const sign = res.reversedXp >= 0 ? `−${res.reversedXp}` : `+${Math.abs(res.reversedXp)}`;
-          showToast(`Deleted "${res.title}" (${sign} XP)`);
-        }
-      }
+      const entry = state.logs.find(x => x.id === delLogBtn.dataset.deleteLog);
+      deleteWithUndo(`Removed log "${entry?.title || 'Entry'}" (XP reversed)`, () => deleteLogEntry(state, delLogBtn.dataset.deleteLog));
       return;
     }
 
-    // Delete skill
+    // Delete skill (with 5.5s Undo!)
     const delSkillBtn = e.target.closest('[data-delete-skill]');
     if (delSkillBtn) {
+      closeActionPopover();
       const id = delSkillBtn.dataset.deleteSkill;
       const sk = state.skills.find(s => s.id === id);
-      if (sk && confirm(`Remove skill "${sk.name}"?`)) {
-        state.skills = state.skills.filter(s => s.id !== id);
-        saveState(state);
-        refreshCurrentView();
-        showToast(`Removed skill: ${sk.name}`);
+      if (sk) {
+        deleteWithUndo(`Removed skill "${sk.name}"`, () => {
+          state.skills = state.skills.filter(s => s.id !== id);
+          saveState(state);
+          return true;
+        });
       }
       return;
     }
@@ -1452,6 +1978,7 @@ function bindEvents() {
     if (themePick) {
       state.settings.theme = themePick.dataset.themePick;
       saveState(state);
+      haptic('light');
       sfx.click();
       refreshCurrentView();
     }
@@ -1461,12 +1988,12 @@ function bindEvents() {
   document.getElementById('btn-mode-moons').addEventListener('click', () => {
     state.settings.skillDisplay = 'moons';
     saveState(state);
-    renderApp(state, activeTrackerTab);
+    refreshCurrentView();
   });
   document.getElementById('btn-mode-stars').addEventListener('click', () => {
     state.settings.skillDisplay = 'stars';
     saveState(state);
-    renderApp(state, activeTrackerTab);
+    refreshCurrentView();
   });
 
   // Create New Task
@@ -1949,11 +2476,17 @@ function bindEvents() {
     reader.readAsText(file);
   });
   document.getElementById('btn-fresh-start').addEventListener('click', () => {
-    if (!confirm('Reset all stats, skills, bosses, trophies, and tasks back to Rank 1 & re-run setup?')) return;
-    state = createFreshState(state.settings);
-    saveState(state);
-    switchPage('status');
-    openSetupWizard(false);
+    openConfirmSheet({
+      title: 'Reset Character & Re-run Setup?',
+      message: 'This will reset all stats, skills, bosses, trophies, and tasks back to Level 1 / Rank 1 while keeping your visual preferences.',
+      okLabel: 'Reset Everything',
+      onConfirm: () => {
+        state = createFreshState(state.settings);
+        saveState(state);
+        switchPage('status');
+        openSetupWizard(false);
+      },
+    });
   });
 }
 
@@ -1964,10 +2497,11 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
   navigator.serviceWorker.register('./sw.js').catch(() => {});
 }
 
+hydrateStaticIcons();
 bindEvents();
 const decayEvents = runAutoDecayCheck(state);
 const expiredBosses = checkExpiredBosses(state);
-renderApp(state, activeTrackerTab);
+refreshCurrentView();
 syncAndroidWidget(state);
 
 // --- ANDROID HARDWARE BACK BUTTON (GO TO STATUS FIRST, DOUBLE-TAP TO EXIT) ---

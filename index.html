@@ -6,6 +6,9 @@
   <title>STATUS — Character Sheet</title>
   <link rel="icon" type="image/png" href="./assets/icon-192.png" />
   <link rel="manifest" href="./manifest.json" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=JetBrains+Mono:wght@600;800&family=Space+Grotesk:wght@600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="./css/themes.css" />
   <link rel="stylesheet" href="./css/style.css" />
 </head>
@@ -13,9 +16,24 @@
   <div class="bg-geometry" aria-hidden="true"></div>
   <div class="bg-slash" aria-hidden="true"></div>
 
+  <!-- STICKY COMPACT HUD (APPEARS SMOOTHLY ON SCROLL) -->
+  <div class="sticky-hud" id="sticky-hud" aria-hidden="true">
+    <div class="sticky-hud-inner">
+      <div class="sticky-hud-left">
+        <span class="sticky-lvl" id="sticky-lvl">LV.1</span>
+        <div class="sticky-xp-track"><div class="sticky-xp-fill" id="sticky-xp-fill" style="width:0%"></div></div>
+        <span class="sticky-xp-txt" id="sticky-xp-txt">0 / 160</span>
+      </div>
+      <div class="sticky-hud-right">
+        <span class="sticky-stat" id="sticky-streak"></span>
+        <button class="sticky-gold-btn" id="sticky-gold" title="Open Reward Shop">0 G</button>
+      </div>
+    </div>
+  </div>
+
   <div class="app-container">
-    <!-- TOP BAR -->
-    <header class="topbar">
+    <!-- TOP BAR (PC LAYOUT PRESERVED, CLEAN CUSTOM SVG ICONS) -->
+    <header class="topbar" id="main-topbar">
       <div class="calendar-corner">
         <div class="date-block">
           <span class="date-num" id="cal-date">11/22</span>
@@ -30,7 +48,7 @@
           <button class="page-nav-btn" data-page="config"><span>CONFIG</span></button>
         </nav>
         <button class="mobile-nav-trigger" id="btn-mobile-drawer" aria-label="Open Navigation Menu">
-          <span id="mobile-nav-label">☰ STATUS</span>
+          <span id="mobile-nav-label">STATUS</span>
         </button>
       </div>
 
@@ -50,28 +68,38 @@
       <div class="topbar-actions">
         <button class="gold-pill" id="hud-gold" title="Open Reward Shop">0 G</button>
         <button class="btn btn-primary" id="btn-open-task">+ Task</button>
-        <button class="btn btn-gold" id="btn-open-timer" title="Focus / Pomodoro Timer">⏱ Focus</button>
-        <button class="btn btn-danger" id="btn-open-penalty">− Setback</button>
-        <button class="btn" id="btn-toggle-sound" title="Toggle RPG Sound Effects">🔊</button>
-        <button class="btn" id="btn-open-tutorial" title="Tutorial & Guide">?</button>
+        <button class="btn btn-gold" id="btn-open-timer" title="Focus / Pomodoro Timer">Focus</button>
+        <button class="btn btn-danger" id="btn-open-penalty">Setback</button>
+        <button class="btn btn-icon-only" id="btn-toggle-sound" title="Toggle RPG Sound Effects" aria-label="Sound"></button>
+        <button class="btn btn-icon-only" id="btn-open-tutorial" title="Tutorial &amp; Guide" aria-label="Guide">?</button>
       </div>
     </header>
 
     <!-- MAIN 3-COLUMN DASHBOARD (STATUS PAGE) -->
     <main class="dashboard-grid" id="view-status">
-      <!-- SMART CLOUD SYNC & DAILY BRIEFING RADAR (SPANS FULL WIDTH) -->
+      <!-- SMART CLOUD SYNC & COLLAPSIBLE DAILY BRIEFING RADAR (SPANS FULL WIDTH) -->
       <div id="cloud-sync-banner" class="smart-banner cloud-banner" style="display:none;grid-column:1/-1;"></div>
       <div id="smart-briefing-bar" class="smart-briefing" style="display:none;grid-column:1/-1;"></div>
 
+      <!-- STATUS FOCUS SWITCHER (TODAY / CHARACTER / FULL) -->
+      <div class="status-focus-bar" id="status-focus-bar" style="grid-column:1/-1;">
+        <div class="segmented-control" role="tablist" aria-label="Dashboard focus mode">
+          <button type="button" class="seg-btn" data-status-focus="today">Today</button>
+          <button type="button" class="seg-btn" data-status-focus="character">Character</button>
+          <button type="button" class="seg-btn seg-desktop-only active" data-status-focus="full">Full View</button>
+        </div>
+        <div id="ability-filter-banner" class="ability-filter-pill" style="display:none;"></div>
+      </div>
+
       <!-- LEFT COLUMN: PROFILE & STATUS -->
-      <section class="column">
+      <section class="column col-character">
         <div class="card">
           <div class="card-header">
             <span class="card-title">Profile</span>
             <div style="display:flex;gap:5px;">
-              <button class="btn btn-sm" id="btn-open-saferoom" title="Safe Room (Rest / Vacation Decay Freeze)">🛡 Rest</button>
-              <button class="btn btn-sm" id="btn-export-card" title="Export Shareable Character Card PNG">📷 Card</button>
-              <button class="btn btn-sm" id="btn-open-profile">✎ Edit</button>
+              <button class="btn btn-sm" id="btn-open-saferoom" title="Safe Room (Rest / Vacation Decay Freeze)">Rest</button>
+              <button class="btn btn-sm" id="btn-export-card" title="Export Shareable Character Card PNG">Card</button>
+              <button class="btn btn-sm" id="btn-open-profile">Edit</button>
             </div>
           </div>
 
@@ -126,23 +154,24 @@
       </section>
 
       <!-- CENTER COLUMN: RADAR & SKILLS -->
-      <section class="column">
-        <div class="card card-primary">
+      <section class="column col-center">
+        <div class="card card-primary card-character">
           <div class="card-header">
             <span class="card-title">Social Stats</span>
-            <span style="font-size:11px;color:var(--text-muted);font-family:monospace;font-weight:700;">RANK 1 → 5</span>
+            <span style="font-size:11px;color:var(--text-muted);font-family:var(--font-mono);font-weight:700;">TAP AXIS TO INSPECT</span>
           </div>
           <div class="radar-wrapper" id="radar-container"></div>
+          <div id="radar-detail-bar" class="radar-detail-bar" style="display:none;"></div>
           <div class="abilities-strip" id="abilities-strip"></div>
         </div>
 
-        <div class="card card-silver">
+        <div class="card card-silver card-character">
           <div class="card-header">
             <span class="card-title">Skills</span>
             <div class="skill-controls">
               <div class="toggle-pill" role="group" aria-label="Skill mastery display">
-                <button id="btn-mode-moons" class="active">☽ Moons</button>
-                <button id="btn-mode-stars">★ Stars</button>
+                <button id="btn-mode-moons" class="active">Moons</button>
+                <button id="btn-mode-stars">Stars</button>
               </div>
               <button class="btn btn-sm btn-gold" id="btn-open-skill">+ Skill</button>
             </div>
@@ -150,33 +179,35 @@
           <div class="skills-list" id="skills-list"></div>
         </div>
 
-        <div class="card card-primary">
+        <div class="card card-primary card-today">
           <div class="card-header">
             <span class="card-title">Daily Bounties</span>
-            <button class="btn btn-sm" id="btn-reroll-bounties" title="1 free reroll per day">↻ Reroll</button>
+            <button class="btn btn-sm" id="btn-reroll-bounties" title="1 free reroll per day">Reroll</button>
           </div>
           <div class="bounty-list" id="bounty-list"></div>
         </div>
       </section>
 
       <!-- RIGHT COLUMN: TASK TRACKER (TODAY / WEEK / RECURRING / LOG) -->
-      <section class="column column-right">
+      <section class="column column-right col-today">
         <div class="card card-danger">
           <div class="card-header">
             <span class="card-title">Tasks &amp; Schedule</span>
             <div style="display:flex;gap:5px;flex-wrap:wrap;">
-              <button class="btn btn-sm" id="btn-toggle-smart-sort" title="Toggle Time-of-Day Smart Sorting">🕒 Smart</button>
-              <button class="btn btn-sm" id="btn-open-auto-plan" title="Weakest-Stat Weekly Auto-Planner">🧠 Plan</button>
+              <button class="btn btn-sm" id="btn-toggle-smart-sort" title="Toggle Time-of-Day Smart Sorting">Smart</button>
+              <button class="btn btn-sm" id="btn-open-auto-plan" title="Weakest-Stat Weekly Auto-Planner">Plan</button>
               <button class="btn btn-sm" id="btn-open-routine" title="Create 1-tap Quick Routine">+ Routine</button>
               <button class="btn btn-sm btn-primary" id="btn-quick-task">+ Add</button>
             </div>
           </div>
 
-          <!-- NATURAL-LANGUAGE QUICK LOG BAR -->
+          <!-- EXPANDABLE COMMAND-BAR QUICK LOG (Ctrl+K / Cmd+K) -->
           <form class="quick-log-form" id="quick-log-form" autocomplete="off">
             <div class="quick-log-row">
-              <input class="form-input quick-log-input" id="quick-log-input" placeholder="⚡ Quick log: &quot;ran 5k cardio&quot;, &quot;studied calc 90m hard&quot;..." />
-              <button type="submit" class="btn btn-sm btn-gold" title="Parse &amp; log instantly">Log</button>
+              <span class="quick-log-icon" id="quick-log-icon"></span>
+              <input class="form-input quick-log-input" id="quick-log-input" placeholder='Quick log: "ran 5k cardio", "studied calc 90m hard"...' />
+              <kbd class="kbd-hint">Ctrl K</kbd>
+              <button type="submit" class="btn btn-sm btn-gold quick-log-submit" title="Parse &amp; log instantly">Log</button>
             </div>
             <div class="quick-log-preview" id="quick-log-preview" style="display:none;"></div>
           </form>
@@ -262,7 +293,7 @@
           <div class="card card-primary">
             <div class="card-header">
               <span class="card-title">16-Week Activity Heatmap</span>
-              <button class="btn btn-sm btn-gold" id="btn-open-review">📊 Weekly Report Card</button>
+              <button class="btn btn-sm btn-gold" id="btn-open-review">Weekly Report Card</button>
             </div>
             <div id="stats-heatmap"></div>
           </div>
@@ -274,8 +305,8 @@
           </div>
           <div class="card">
             <div class="card-header">
-              <span class="card-title">🏆 Personal Records (PRs)</span>
-              <span style="font-size:10px;color:var(--accent-gold);font-family:monospace;font-weight:800;">+30 XP ON NEW PR</span>
+              <span class="card-title">Personal Records (PRs)</span>
+              <span style="font-size:10px;color:var(--accent-gold);font-family:var(--font-mono);font-weight:800;">+30 XP ON NEW PR</span>
             </div>
             <div id="stats-prs"></div>
           </div>
@@ -295,7 +326,7 @@
           </div>
           <div class="card card-primary">
             <div class="card-header">
-              <span class="card-title">🧠 Smart Insights &amp; Readiness</span>
+              <span class="card-title">Smart Insights &amp; Readiness</span>
               <button class="btn btn-sm btn-gold" id="btn-stats-auto-plan">Suggest Focus</button>
             </div>
             <div id="stats-insights"></div>
@@ -340,6 +371,20 @@
                   <input type="color" id="color-radar" value="#a5b4fc" />
                 </div>
               </div>
+            </div>
+            <div class="form-group" style="margin-top:12px;padding-top:12px;border-top:1px solid var(--border-subtle);">
+              <label class="form-label">Interface Density &amp; Motion</label>
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:10px;">
+                <span style="font-size:12.5px;color:var(--text-main);">Layout spacing</span>
+                <div class="toggle-pill" role="group" aria-label="Layout density">
+                  <button type="button" id="btn-density-comfortable" class="active">Comfortable</button>
+                  <button type="button" id="btn-density-compact">Compact</button>
+                </div>
+              </div>
+              <label style="display:flex;align-items:center;gap:8px;font-size:12.5px;margin-bottom:10px;cursor:pointer;">
+                <input type="checkbox" id="setting-reduced-motion" />
+                Reduce motion &amp; UI animations
+              </label>
             </div>
             <div class="form-group" style="margin-top:12px;padding-top:12px;border-top:1px solid var(--border-subtle);">
               <label class="form-label">Audio &amp; Daily Reminders</label>
@@ -406,7 +451,7 @@
 
             <!-- EMAIL BACKUP -->
             <div class="config-subbox">
-              <h4>✉ Email Backup</h4>
+              <h4>Email Backup</h4>
               <p class="config-note">Downloads your save file and opens a pre-addressed email draft so you can mail it to yourself.</p>
               <div style="display:flex;gap:8px;flex-wrap:wrap;">
                 <input class="form-input" id="backup-email" type="email" placeholder="your.email@example.com (optional)" style="flex:1;min-width:180px;" />
@@ -416,12 +461,12 @@
 
             <!-- GOOGLE DRIVE BACKUP -->
             <div class="config-subbox" style="border-left-color:var(--accent-emerald);">
-              <h4>☁ Google Drive Backup</h4>
+              <h4>Google Drive Backup</h4>
               <p class="config-note">
                 <strong>Quick method:</strong> Download your backup file and drop it into Google Drive — zero setup needed.
               </p>
               <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;">
-                <button type="button" class="btn btn-primary" id="btn-drive-quick">⬇ Download &amp; Open Drive</button>
+                <button type="button" class="btn btn-primary" id="btn-drive-quick">Download &amp; Open Drive</button>
               </div>
 
               <details style="font-size:12px;color:var(--text-muted);">
@@ -432,33 +477,33 @@
                   Google requires a free OAuth Web Client ID tied to <code>https://nizerj.github.io</code> before showing the Google Sign-In popup. Create one once (takes ~1 min), paste it below, and then use 1-click Google Sign-In anytime:
                 </p>
                 <div style="margin-bottom:8px;">
-                  <a class="btn btn-sm" href="https://console.cloud.google.com/apis/credentials" target="_blank" rel="noopener" style="text-decoration:none;">↗ Open Google Cloud Credentials</a>
+                  <a class="btn btn-sm" href="https://console.cloud.google.com/apis/credentials" target="_blank" rel="noopener" style="text-decoration:none;">Open Google Cloud Credentials</a>
                 </div>
                 <div class="form-group" style="margin-bottom:8px;">
                   <input class="form-input" id="backup-drive-client" placeholder="Paste xxxx.apps.googleusercontent.com" />
                 </div>
                 <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
-                  <button type="button" class="btn btn-sm btn-gold" id="btn-drive-upload">⬆ Sign in &amp; Sync to Drive</button>
-                  <button type="button" class="btn btn-sm" id="btn-drive-restore">⬇ Sign in &amp; Restore</button>
+                  <button type="button" class="btn btn-sm btn-gold" id="btn-drive-upload">Sign in &amp; Sync to Drive</button>
+                  <button type="button" class="btn btn-sm" id="btn-drive-restore">Sign in &amp; Restore</button>
                 </div>
                 <label style="display:flex;align-items:center;gap:8px;font-size:12px;color:var(--text-bright);cursor:pointer;">
                   <input type="checkbox" id="setting-auto-drive-sync" />
                   Smart Auto-Sync (auto-upload after Health Connect sync or 3+ tasks &amp; alert if cloud is newer)
                 </label>
-                <div id="drive-autosync-status" style="font-size:11px;color:var(--text-muted);font-family:monospace;margin-top:6px;"></div>
+                <div id="drive-autosync-status" style="font-size:11px;color:var(--text-muted);font-family:var(--font-mono);margin-top:6px;"></div>
               </details>
             </div>
 
             <!-- LOCAL FILE & TEXT CODE -->
             <div class="config-subbox" style="border-left-color:var(--accent-silver);margin-bottom:0;">
-              <h4>💾 Local File &amp; Quick Transfer Code</h4>
+              <h4>Local File &amp; Quick Transfer Code</h4>
               <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
-                <button type="button" class="btn btn-sm" id="btn-export-json">⬇ Export JSON</button>
+                <button type="button" class="btn btn-sm" id="btn-export-json">Export JSON</button>
                 <label class="btn btn-sm" style="cursor:pointer;">
-                  ⬆ Import JSON
+                  Import JSON
                   <input type="file" id="input-import-json" accept="application/json" style="display:none;" />
                 </label>
-                <button type="button" class="btn btn-sm" id="btn-copy-code">📋 Copy Backup Code</button>
+                <button type="button" class="btn btn-sm" id="btn-copy-code">Copy Backup Code</button>
               </div>
               <div style="display:flex;gap:8px;">
                 <input class="form-input" id="restore-code-input" placeholder="Paste backup code here to restore..." style="font-size:12px;" />
@@ -1099,7 +1144,7 @@
   <div class="modal-backdrop" id="modal-auto-plan">
     <div class="modal" style="max-width:540px;">
       <div class="modal-header">
-        <span class="modal-title">🧠 Weakest-Stat Weekly Auto-Planner</span>
+        <span class="modal-title">Weakest-Stat Weekly Auto-Planner</span>
         <button class="modal-close" data-close-modal>&times;</button>
       </div>
       <p class="config-note" id="auto-plan-summary">
@@ -1112,6 +1157,54 @@
       </div>
     </div>
   </div>
+
+  <!-- MODAL: CUSTOM IN-APP CONFIRM SHEET (NO NATIVE BROWSER POPUPS) -->
+  <div class="modal-backdrop" id="modal-confirm">
+    <div class="modal" style="max-width:420px;">
+      <div class="modal-header">
+        <span class="modal-title" id="confirm-title">Confirm Action</span>
+        <button class="modal-close" data-close-modal>&times;</button>
+      </div>
+      <p class="config-note" id="confirm-message" style="margin-bottom:16px;"></p>
+      <div class="modal-footer">
+        <button type="button" class="btn" id="btn-confirm-cancel" data-close-modal>Cancel</button>
+        <button type="button" class="btn btn-danger" id="btn-confirm-ok">Confirm</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MOBILE MORE SHEET (SHOP / TROPHIES / CONFIG / GUIDE) -->
+  <div class="modal-backdrop" id="modal-mobile-more">
+    <div class="modal" style="max-width:420px;">
+      <div class="modal-header">
+        <span class="modal-title">More Destinations</span>
+        <button class="modal-close" data-close-modal>&times;</button>
+      </div>
+      <div class="more-sheet-grid" id="more-sheet-grid"></div>
+    </div>
+  </div>
+
+  <!-- FLOATING CONTEXT MENU FOR TASK / SKILL ACTIONS -->
+  <div class="action-popover" id="action-popover" style="display:none;"></div>
+
+  <!-- MOBILE FLOATING ACTION BUTTON (SPEED-DIAL) -->
+  <div class="mobile-fab-wrap" id="mobile-fab-wrap">
+    <div class="mobile-fab-menu" id="mobile-fab-menu">
+      <button type="button" class="fab-item" data-fab-action="task"><span class="fab-label">New Task</span><span class="fab-icon-circle" data-fab-icon="plus"></span></button>
+      <button type="button" class="fab-item" data-fab-action="quicklog"><span class="fab-label">Quick Log</span><span class="fab-icon-circle" data-fab-icon="bolt"></span></button>
+      <button type="button" class="fab-item" data-fab-action="focus"><span class="fab-label">Focus Timer</span><span class="fab-icon-circle" data-fab-icon="timer"></span></button>
+      <button type="button" class="fab-item fab-danger" data-fab-action="penalty"><span class="fab-label">Setback</span><span class="fab-icon-circle" data-fab-icon="alert"></span></button>
+    </div>
+    <button type="button" class="mobile-fab-main" id="btn-mobile-fab" aria-label="Quick Actions"></button>
+  </div>
+
+  <!-- FIXED MOBILE BOTTOM NAVIGATION BAR (THUMB ZONE) -->
+  <nav class="mobile-bottom-nav" id="mobile-bottom-nav" aria-label="Mobile navigation">
+    <button type="button" class="bnav-btn active" data-bnav="status"><span class="bnav-ic" data-bnav-icon="home"></span><span>Status</span></button>
+    <button type="button" class="bnav-btn" data-bnav="bosses"><span class="bnav-ic" data-bnav-icon="sword"></span><span>Bosses</span></button>
+    <button type="button" class="bnav-btn" data-bnav="stats"><span class="bnav-ic" data-bnav-icon="chart"></span><span>Stats</span></button>
+    <button type="button" class="bnav-btn" data-bnav="more"><span class="bnav-ic" data-bnav-icon="grid"></span><span>More</span></button>
+  </nav>
 
   <!-- FLOATING FOCUS TIMER BAR -->
   <div class="timer-float" id="timer-float">
