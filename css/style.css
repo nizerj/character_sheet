@@ -977,7 +977,7 @@ html, body {
   display: none;
   align-items: center;
   justify-content: center;
-  z-index: 100;
+  z-index: 1000;
   padding: 16px;
 }
 
@@ -1198,7 +1198,7 @@ html, body {
   display: flex;
   flex-direction: column;
   gap: 10px;
-  z-index: 200;
+  z-index: 2000;
 }
 
 .toast {
@@ -1565,7 +1565,7 @@ html, body {
   position: fixed;
   bottom: 20px;
   left: 20px;
-  z-index: 150;
+  z-index: 500;
   background: var(--bg-card-elevated);
   border: 2px solid var(--accent-gold);
   box-shadow: 5px 5px 0 rgba(0, 0, 0, 0.7);
@@ -1588,7 +1588,7 @@ html, body {
 .cutin-overlay {
   position: fixed;
   inset: 0;
-  z-index: 300;
+  z-index: 1500;
   pointer-events: none;
   display: flex;
   align-items: center;
