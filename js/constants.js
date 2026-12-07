@@ -132,35 +132,84 @@ export const TITLE_TRACKS = {
 
 export const THEMES = [
   {
-    id: 'p5-phantom',
-    name: 'Phantom Red',
-    desc: 'Crimson red, jet black, sharp white & gold details.',
-    swatches: ['#070709', '#ff1e38', '#ffffff', '#f5c542'],
+    id: 'obsidian-amber',
+    mode: 'dark',
+    name: 'Obsidian Amber',
+    desc: 'Carbon-black glass, molten amber gold & crisp slate.',
+    swatches: ['#0d0e12', '#f59e0b', '#e2e8f0', '#6366f1'],
   },
   {
-    id: 'p5-velvet',
-    name: 'Velvet Edge',
-    desc: 'Obsidian blue-purple, silver slashes, gold ranks & crimson accents.',
-    swatches: ['#0f0d24', '#7c6df7', '#e2e8f0', '#f5c542'],
+    id: 'nordic-frost',
+    mode: 'dark',
+    name: 'Nordic Frost',
+    desc: 'Midnight Scandinavian slate, glacial cyan & frost silver.',
+    swatches: ['#0b1220', '#38bdf8', '#e0f2fe', '#2dd4bf'],
   },
   {
-    id: 'p3-reload',
-    name: 'Midnight Hour',
-    desc: 'Deep midnight navy, electric cyan & crisp white diagonals.',
-    swatches: ['#09172e', '#38bdf8', '#f8fafc', '#2dd4bf'],
+    id: 'evergreen-studio',
+    mode: 'dark',
+    name: 'Evergreen Studio',
+    desc: 'Botanical deep pine, sage emerald & warm champagne.',
+    swatches: ['#081712', '#10b981', '#d1fae5', '#eab308'],
   },
   {
-    id: 'p4-gold',
-    name: 'Midnight Channel',
-    desc: 'High-contrast obsidian charcoal with electric gold & crisp white.',
-    swatches: ['#141417', '#facc15', '#f4f4f5', '#f43f5e'],
+    id: 'kyoto-dusk',
+    mode: 'dark',
+    name: 'Kyoto Dusk',
+    desc: 'Plum-indigo twilight, coral rose & warm sunset gold.',
+    swatches: ['#120e1e', '#f472b6', '#fbcfe8', '#fbbf24'],
   },
   {
-    id: 'emerald-edge',
-    name: 'Amazon Edge',
-    desc: 'Deep emerald forest dark surfaces with amethyst & gold sharp trim.',
-    swatches: ['#0b221a', '#34d399', '#a78bfa', '#f5c542'],
+    id: 'neon-terminal',
+    mode: 'dark',
+    name: 'Neon Terminal',
+    desc: 'True OLED pitch-black, electric mint & ultraviolet.',
+    swatches: ['#020305', '#00f5a0', '#a78bfa', '#f8fafc'],
   },
+  {
+    id: 'crimson-noir',
+    mode: 'dark',
+    name: 'Crimson Noir',
+    desc: 'High-contrast matte obsidian, vivid ruby & stark white.',
+    swatches: ['#09090b', '#f43f5e', '#ffffff', '#f5c542'],
+  },
+  {
+    id: 'desert-ivory',
+    mode: 'light',
+    name: 'Desert Ivory',
+    desc: 'Warm sunlit paper light mode, terracotta & deep teal.',
+    swatches: ['#f6f2ea', '#c2410c', '#0f766e', '#1c1917'],
+  },
+  {
+    id: 'studio-light',
+    mode: 'light',
+    name: 'Studio Light',
+    desc: 'Crisp minimal daylight white, royal cobalt & amber.',
+    swatches: ['#f8fafc', '#4f46e5', '#d97706', '#0f172a'],
+  },
+];
+
+export const LEGACY_THEME_MAP = {
+  'p5-velvet': 'obsidian-amber',
+  'p5-phantom': 'crimson-noir',
+  'p3-reload': 'nordic-frost',
+  'p4-gold': 'obsidian-amber',
+  'emerald-edge': 'evergreen-studio',
+};
+
+export const SURFACE_STYLES = [
+  { id: 'glass', label: 'Frosted Glass' },
+  { id: 'flat',  label: 'Minimal Matte' },
+  { id: 'sharp', label: 'Tactical Sharp' },
+];
+
+export const ACCENT_PRESETS = [
+  { id: 'default', label: 'Theme Default', primary: '', gold: '', radar: '' },
+  { id: 'cobalt',  label: 'Cobalt',  primary: '#6366f1', gold: '#f5c542', radar: '#818cf8' },
+  { id: 'emerald', label: 'Emerald', primary: '#10b981', gold: '#eab308', radar: '#34d399' },
+  { id: 'coral',   label: 'Coral',   primary: '#f43f5e', gold: '#fbbf24', radar: '#fb7185' },
+  { id: 'cyan',    label: 'Cyan',    primary: '#06b6d4', gold: '#f8fafc', radar: '#38bdf8' },
+  { id: 'violet',  label: 'Violet',  primary: '#a855f7', gold: '#facc15', radar: '#c084fc' },
 ];
 
 export const DEFAULT_PIXEL_AVATAR = `

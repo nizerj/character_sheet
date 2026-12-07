@@ -8,6 +8,7 @@ export function renderRadarChart(container, ranks, selectedAbilityId = null) {
   const gold = styles.getPropertyValue('--accent-gold').trim() || '#f5c542';
   const primary = styles.getPropertyValue('--accent-primary').trim() || '#7c6df7';
   const textBright = styles.getPropertyValue('--text-bright').trim() || '#ffffff';
+  const textOnAccent = styles.getPropertyValue('--text-on-accent').trim() || '#070711';
 
   const cx = 235;
   const cy = 170;
@@ -87,14 +88,14 @@ export function renderRadarChart(container, ranks, selectedAbilityId = null) {
       const [dx, dy] = labelOffsets[c.ab.id] || [0, 0];
       const lx = cx + (r + 22) * Math.cos(c.angle) + dx;
       const ly = cy + (r + 22) * Math.sin(c.angle) + dy;
-      const badgeColor = isSel ? textBright : c.rankInfo.capped ? '#f59e0b' : gold;
+      const badgeColor = isSel ? primary : c.rankInfo.capped ? '#f59e0b' : gold;
       return `
         <g class="radar-hit" data-radar-ability="${c.ab.id}" transform="translate(${lx.toFixed(1)},${ly.toFixed(1)})" style="cursor:pointer;">
           <rect x="-44" y="-16" width="88" height="42" fill="transparent"/>
           <text text-anchor="middle" fill="${isSel ? gold : textBright}" font-size="10.5" font-weight="900" font-style="italic" letter-spacing="1.2">${c.ab.label.toUpperCase()}</text>
           <g transform="skewX(-12)">
             <rect x="-28" y="5" width="56" height="17" fill="${badgeColor}"/>
-            <text x="0" y="17" text-anchor="middle" fill="#070711" font-size="10" font-weight="900" font-family="monospace">RANK ${c.rankInfo.rank}</text>
+            <text x="0" y="17" text-anchor="middle" fill="${textOnAccent}" font-size="10" font-weight="900" font-family="monospace">RANK ${c.rankInfo.rank}</text>
           </g>
         </g>
       `;

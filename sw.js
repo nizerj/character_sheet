@@ -1,4 +1,4 @@
-const CACHE_NAME = 'life-sheet-v10';
+const CACHE_NAME = 'life-sheet-v11';
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -54,7 +54,7 @@ self.addEventListener('fetch', event => {
   if (url.origin !== self.location.origin) return;
 
   event.respondWith(
-    fetch(req)
+    fetch(req, { cache: 'no-cache' })
       .then(networkRes => {
         if (networkRes && networkRes.status === 200) {
           const copy = networkRes.clone();

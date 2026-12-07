@@ -3001,3 +3001,57 @@ html[data-reduced-motion="true"] *::after {
     transition-duration: 0.001ms !important;
   }
 }
+
+/* =========================================================================
+   MODAL STACKING PROTECTION + MODERN 8-THEME STUDIO GRID
+   ========================================================================= */
+.modal-backdrop {
+  z-index: 10000 !important;
+}
+
+body.modal-open .mobile-bottom-nav,
+body.modal-open .mobile-fab-wrap,
+body.modal-open .sticky-hud {
+  opacity: 0 !important;
+  pointer-events: none !important;
+  visibility: hidden !important;
+}
+
+@media (max-width: 780px) {
+  .modal-backdrop {
+    z-index: 10000 !important;
+  }
+  .modal {
+    padding-bottom: calc(30px + env(safe-area-inset-bottom, 0px)) !important;
+  }
+}
+
+.theme-grid-modern {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(158px, 1fr));
+  gap: 9px;
+}
+
+.theme-choice {
+  border-radius: 9px !important;
+  position: relative;
+  text-align: left;
+  padding: 10px 11px !important;
+}
+
+.theme-mode-pill {
+  font-size: 9px;
+  font-weight: 900;
+  font-family: var(--font-mono);
+  text-transform: uppercase;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: var(--bg-input);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-muted);
+}
+
+.theme-mode-pill.light {
+  color: var(--accent-gold);
+  border-color: var(--accent-gold);
+}

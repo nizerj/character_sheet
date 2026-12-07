@@ -4,6 +4,8 @@ import {
   PENALTY_SEVERITIES,
   WEEKDAYS,
   THEMES,
+  SURFACE_STYLES,
+  ACCENT_PRESETS,
   TITLE_TRACKS,
   getAbilityIconUrl,
   escapeHtml,
@@ -12,6 +14,7 @@ import {
   loadState,
   normalizeState,
   saveState,
+  saveSoundPref,
   createFreshState,
   addTask,
   updateTask,
@@ -256,10 +259,16 @@ function renderMoreSheet() {
     .join('');
 }
 
+function syncBodyModalState() {
+  const anyOpen = document.querySelectorAll('.modal-backdrop.open').length > 0;
+  document.body.classList.toggle('modal-open', anyOpen);
+}
+
 function openModal(id) {
   closeActionPopover();
   document.getElementById('mobile-fab-wrap')?.classList.remove('open');
   document.getElementById(id).classList.add('open');
+  syncBodyModalState();
 }
 
 function closeAllModals() {
@@ -268,10 +277,12 @@ function closeAllModals() {
     if (el.id === 'modal-setup' && !state.setupCompleted) return;
     el.classList.remove('open');
   });
+  syncBodyModalState();
 }
 
 function refreshCurrentView() {
   const scrollY = window.scrollY;
+  setAudioMuted(state.settings?.soundEnabled === false);
   renderApp(state, activeTrackerTab, {
     briefingExpanded,
     selectedRadarAbility,
@@ -774,14 +785,36 @@ function populateConfigPage() {
   document.getElementById('theme-grid').innerHTML = THEMES.map(t => {
     const active = state.settings.theme === t.id ? 'active' : '';
     const swatches = t.swatches.map(c => `<span class="swatch" style="background:${c}"></span>`).join('');
+    const modeTag = `<span class="theme-mode-pill ${t.mode === 'light' ? 'light' : ''}">${t.mode === 'light' ? 'Light' : 'Dark'}</span>`;
     return `
       <button type="button" class="theme-choice ${active}" data-theme-pick="${t.id}">
-        <div class="t-name">${t.name}</div>
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:4px;">
+          <div class="t-name" style="margin:0;">${t.name}</div>
+          ${modeTag}
+        </div>
         <div class="t-desc">${t.desc}</div>
         <div class="swatch-row">${swatches}</div>
       </button>
     `;
   }).join('');
+
+  const surfEl = document.getElementById('surface-style-group');
+  if (surfEl) {
+    const curSurf = state.settings.surfaceStyle || 'glass';
+    surfEl.innerHTML = SURFACE_STYLES.map(
+      s => `<button type="button" class="chip-option ${curSurf === s.id ? 'selected' : ''}" data-surface-pick="${s.id}">${s.label}</button>`
+    ).join('');
+  }
+
+  const accEl = document.getElementById('accent-presets-row');
+  if (accEl) {
+    const curP = (state.settings.customColors?.primary || '').toLowerCase();
+    accEl.innerHTML = ACCENT_PRESETS.map(p => {
+      const isSel = p.primary.toLowerCase() === curP;
+      const dot = p.primary ? `<span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${p.primary};margin-right:5px;"></span>` : '';
+      return `<button type="button" class="chip-option ${isSel ? 'selected-gold' : ''}" data-accent-preset="${p.id}">${dot}${p.label}</button>`;
+    }).join('');
+  }
 
   document.getElementById('config-title-track').innerHTML = Object.values(TITLE_TRACKS)
     .map(tr => `<option value="${tr.id}" ${(state.settings.titleTrack || 'arcana') === tr.id ? 'selected' : ''}>${tr.label}</option>`)
@@ -1264,11 +1297,14 @@ function bindEvents() {
   document.getElementById('btn-open-tutorial').addEventListener('click', () => openSetupWizard(true));
 
   document.getElementById('btn-toggle-sound').addEventListener('click', () => {
-    state.settings.soundEnabled = state.settings.soundEnabled === false;
-    setAudioMuted(!state.settings.soundEnabled);
+    const next = state.settings.soundEnabled === false;
+    state.settings.soundEnabled = next;
+    saveSoundPref(next);
+    setAudioMuted(!next);
     saveState(state);
     refreshCurrentView();
-    if (state.settings.soundEnabled) sfx.click();
+    if (next) sfx.click();
+    showToast(next ? 'Sound effects ON' : 'Sound effects muted');
   });
 
   document.querySelectorAll('[data-page]').forEach(btn => {
@@ -1409,6 +1445,8 @@ function bindEvents() {
         state = normalizeState(parsed);
         saveState(state);
         document.getElementById('modal-setup').classList.remove('open');
+      syncBodyModalState();
+        syncBodyModalState();
         refreshCurrentView();
         showToast(`Welcome back, ${state.profile.name || 'Player'}! Backup restored.`);
       } catch {
@@ -1428,6 +1466,7 @@ function bindEvents() {
       saveState(state);
       document.getElementById('wiz-restore-code').value = '';
       document.getElementById('modal-setup').classList.remove('open');
+      syncBodyModalState();
       refreshCurrentView();
       showToast(`Welcome back, ${state.profile.name || 'Player'}! Backup restored.`);
     } catch {
@@ -1488,6 +1527,7 @@ function bindEvents() {
       showToast(`Welcome, ${state.profile.name}! You start at LV.1 · Rank 1.`);
     }
     document.getElementById('modal-setup').classList.remove('open');
+    syncBodyModalState();
   });
 
   // --- GLOBAL DELEGATED CLICKS ---
@@ -1696,7 +1736,13 @@ function bindEvents() {
 
     // Multi-select chip toggles
     const chip = e.target.closest('.chip-option');
-    if (chip && !chip.dataset.presetSkill && !chip.dataset.equipTitle) {
+    if (
+      chip &&
+      !chip.dataset.presetSkill &&
+      !chip.dataset.equipTitle &&
+      !chip.dataset.surfacePick &&
+      !chip.dataset.accentPreset
+    ) {
       if (chip.dataset.skill) chip.classList.toggle('selected-gold');
       else chip.classList.toggle('selected');
       return;
@@ -1981,6 +2027,32 @@ function bindEvents() {
       haptic('light');
       sfx.click();
       refreshCurrentView();
+      return;
+    }
+
+    // Surface style picker (Frosted Glass / Minimal Matte / Tactical Sharp)
+    const surfPick = e.target.closest('[data-surface-pick]');
+    if (surfPick) {
+      state.settings.surfaceStyle = surfPick.dataset.surfacePick;
+      saveState(state);
+      haptic('light');
+      sfx.click();
+      refreshCurrentView();
+      return;
+    }
+
+    // Quick Accent Preset remix
+    const accentPick = e.target.closest('[data-accent-preset]');
+    if (accentPick) {
+      const preset = ACCENT_PRESETS.find(p => p.id === accentPick.dataset.accentPreset);
+      if (preset) {
+        state.settings.customColors = { primary: preset.primary, gold: preset.gold, radar: preset.radar };
+        saveState(state);
+        haptic('light');
+        sfx.click();
+        refreshCurrentView();
+      }
+      return;
     }
   });
 
@@ -2252,9 +2324,10 @@ function bindEvents() {
 
   document.getElementById('setting-sound').addEventListener('change', e => {
     state.settings.soundEnabled = e.target.checked;
+    saveSoundPref(e.target.checked);
     setAudioMuted(!e.target.checked);
     saveState(state);
-    renderApp(state, activeTrackerTab);
+    refreshCurrentView();
   });
 
   document.getElementById('btn-save-reminder').addEventListener('click', async () => {

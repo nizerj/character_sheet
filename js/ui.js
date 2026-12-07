@@ -2,6 +2,7 @@ import {
   ABILITIES,
   DIFFICULTIES,
   DEFAULT_PIXEL_AVATAR,
+  LEGACY_THEME_MAP,
   evaluatePhysiqueTitle,
   getAbilityIconUrl,
   getLevelInfo,
@@ -42,7 +43,10 @@ import { icon } from './icons.js';
 
 export function applyVisualSettings(settings) {
   const root = document.documentElement;
-  root.setAttribute('data-theme', settings.theme || 'p5-velvet');
+  const rawTheme = settings.theme || 'obsidian-amber';
+  const resolvedTheme = LEGACY_THEME_MAP[rawTheme] || rawTheme;
+  root.setAttribute('data-theme', resolvedTheme);
+  root.setAttribute('data-surface', settings.surfaceStyle || 'glass');
   root.setAttribute('data-density', settings.density || 'comfortable');
   root.setAttribute('data-reduced-motion', settings.reducedMotion ? 'true' : 'false');
 

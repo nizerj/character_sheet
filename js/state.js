@@ -3,12 +3,29 @@ import {
   DIFFICULTIES,
   PENALTY_SEVERITIES,
   WEEKDAYS,
+  LEGACY_THEME_MAP,
   evaluateFitnessCap,
   getPersonaRankForXp,
   getLevelInfo,
 } from './constants.js';
 
 const STORAGE_KEY = 'persona_life_sheet_v2';
+const SOUND_PREF_KEY = 'life_sheet_sound_pref';
+
+export function getSavedSoundPref() {
+  try {
+    const v = localStorage.getItem(SOUND_PREF_KEY);
+    if (v === 'off') return false;
+    if (v === 'on') return true;
+  } catch {}
+  return null;
+}
+
+export function saveSoundPref(enabled) {
+  try {
+    localStorage.setItem(SOUND_PREF_KEY, enabled ? 'on' : 'off');
+  } catch {}
+}
 
 export function todayKey(date = new Date()) {
   const y = date.getFullYear();
@@ -52,15 +69,17 @@ export function getWeekStartKey(date = new Date()) {
 
 export function createFreshState(keepSettings = null) {
   const now = new Date().toISOString();
+  const savedSound = getSavedSoundPref();
   const defaultSettings = {
-    theme: 'p5-velvet',
+    theme: 'obsidian-amber',
+    surfaceStyle: 'glass',
     titleTrack: 'arcana',
     skillDisplay: 'moons',
     density: 'comfortable',
     reducedMotion: false,
     smartSortEnabled: true,
     autoDecayEnabled: true,
-    soundEnabled: true,
+    soundEnabled: savedSound !== null ? savedSound : true,
     reminderEnabled: false,
     reminderTime: '20:00',
     customColors: { primary: '', gold: '', radar: '' },
@@ -180,6 +199,16 @@ export function normalizeState(parsed) {
     };
   }
 
+  const rawTheme = parsed.settings?.theme || fresh.settings.theme;
+  const migratedTheme = LEGACY_THEME_MAP[rawTheme] || rawTheme;
+  const savedSound = getSavedSoundPref();
+  const resolvedSound =
+    savedSound !== null
+      ? savedSound
+      : parsed.settings?.soundEnabled !== undefined
+      ? Boolean(parsed.settings.soundEnabled)
+      : true;
+
   return {
     ...fresh,
     ...parsed,
@@ -194,6 +223,9 @@ export function normalizeState(parsed) {
     settings: {
       ...fresh.settings,
       ...(parsed.settings || {}),
+      theme: migratedTheme,
+      surfaceStyle: parsed.settings?.surfaceStyle || 'glass',
+      soundEnabled: resolvedSound,
       customColors: { ...fresh.settings.customColors, ...(parsed.settings?.customColors || {}) },
       graceDays: { ...fresh.settings.graceDays, ...(parsed.settings?.graceDays || {}) },
       backup: { ...fresh.settings.backup, ...(parsed.settings?.backup || {}) },
