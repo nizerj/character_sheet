@@ -8,6 +8,7 @@ import {
   getPersonaRankForXp,
   getLevelInfo,
 } from './constants.js';
+import { getSavedLanguagePref } from './i18n.js';
 
 const STORAGE_KEY = 'persona_life_sheet_v2';
 const SOUND_PREF_KEY = 'life_sheet_sound_pref';
@@ -70,9 +71,11 @@ export function getWeekStartKey(date = new Date()) {
 export function createFreshState(keepSettings = null) {
   const now = new Date().toISOString();
   const savedSound = getSavedSoundPref();
+  const savedLang = getSavedLanguagePref();
   const defaultSettings = {
     theme: 'obsidian-amber',
     surfaceStyle: 'glass',
+    language: savedLang || 'en',
     titleTrack: 'arcana',
     skillDisplay: 'moons',
     density: 'comfortable',
@@ -208,6 +211,8 @@ export function normalizeState(parsed) {
       : parsed.settings?.soundEnabled !== undefined
       ? Boolean(parsed.settings.soundEnabled)
       : true;
+  const savedLang = getSavedLanguagePref();
+  const resolvedLang = savedLang || (parsed.settings?.language === 'pt' ? 'pt' : 'en');
 
   return {
     ...fresh,
@@ -225,6 +230,7 @@ export function normalizeState(parsed) {
       ...(parsed.settings || {}),
       theme: migratedTheme,
       surfaceStyle: parsed.settings?.surfaceStyle || 'glass',
+      language: resolvedLang,
       soundEnabled: resolvedSound,
       customColors: { ...fresh.settings.customColors, ...(parsed.settings?.customColors || {}) },
       graceDays: { ...fresh.settings.graceDays, ...(parsed.settings?.graceDays || {}) },

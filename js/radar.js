@@ -1,4 +1,5 @@
 import { ABILITIES } from './constants.js';
+import { getAbilityLabel } from './i18n.js';
 
 export function renderRadarChart(container, ranks, selectedAbilityId = null) {
   const styles = getComputedStyle(document.documentElement);
@@ -92,7 +93,7 @@ export function renderRadarChart(container, ranks, selectedAbilityId = null) {
       return `
         <g class="radar-hit" data-radar-ability="${c.ab.id}" transform="translate(${lx.toFixed(1)},${ly.toFixed(1)})" style="cursor:pointer;">
           <rect x="-44" y="-16" width="88" height="42" fill="transparent"/>
-          <text text-anchor="middle" fill="${isSel ? gold : textBright}" font-size="10.5" font-weight="900" font-style="italic" letter-spacing="1.2">${c.ab.label.toUpperCase()}</text>
+          <text text-anchor="middle" fill="${isSel ? gold : textBright}" font-size="10.5" font-weight="900" font-style="italic" letter-spacing="1.2">${getAbilityLabel(c.ab.id).toUpperCase()}</text>
           <g transform="skewX(-12)">
             <rect x="-28" y="5" width="56" height="17" fill="${badgeColor}"/>
             <text x="0" y="17" text-anchor="middle" fill="${textOnAccent}" font-size="10" font-weight="900" font-family="monospace">RANK ${c.rankInfo.rank}</text>

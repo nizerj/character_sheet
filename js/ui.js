@@ -40,6 +40,15 @@ import {
   sortTasksSmart,
 } from './smart.js';
 import { icon } from './icons.js';
+import {
+  setLanguage,
+  applyStaticTranslations,
+  t,
+  getAbilityLabel,
+  getAbilityShort,
+  getDifficultyLabel,
+  getDayShortName,
+} from './i18n.js';
 
 export function applyVisualSettings(settings) {
   const root = document.documentElement;
@@ -49,6 +58,9 @@ export function applyVisualSettings(settings) {
   root.setAttribute('data-surface', settings.surfaceStyle || 'glass');
   root.setAttribute('data-density', settings.density || 'comfortable');
   root.setAttribute('data-reduced-motion', settings.reducedMotion ? 'true' : 'false');
+  setLanguage(settings.language || 'en');
+  applyStaticTranslations();
+  hydrateStaticIcons();
 
   const { primary, gold, radar } = settings.customColors || {};
   if (primary) {
@@ -148,19 +160,19 @@ export function hydrateStaticIcons() {
     const el = document.getElementById(id);
     if (el) el.innerHTML = `${icon(ic, 14)}${label ? `<span>${label}</span>` : ''}`;
   };
-  setBtn('btn-open-timer', 'timer', 'Focus');
-  setBtn('btn-open-saferoom', 'shield', 'Rest');
-  setBtn('btn-export-card', 'camera', 'Card');
-  setBtn('btn-open-profile', 'edit', 'Edit');
-  setBtn('btn-open-auto-plan', 'brain', 'Plan');
-  setBtn('btn-open-review', 'chart', 'Weekly Report');
-  setBtn('btn-reroll-bounties', 'refresh', 'Reroll');
-  setBtn('btn-backup-email', 'mail', 'Email Backup');
-  setBtn('btn-drive-quick', 'cloud', 'Download & Open Drive');
-  setBtn('btn-drive-upload', 'upload', 'Sign in & Sync');
-  setBtn('btn-drive-restore', 'download', 'Sign in & Restore');
-  setBtn('btn-export-json', 'download', 'Export JSON');
-  setBtn('btn-copy-code', 'copy', 'Copy Code');
+  setBtn('btn-open-timer', 'timer', t('btn.focus'));
+  setBtn('btn-open-saferoom', 'shield', t('btn.rest'));
+  setBtn('btn-export-card', 'camera', t('btn.card'));
+  setBtn('btn-open-profile', 'edit', t('btn.edit'));
+  setBtn('btn-open-auto-plan', 'brain', t('btn.plan'));
+  setBtn('btn-open-review', 'chart', t('btn.weeklyReport'));
+  setBtn('btn-reroll-bounties', 'refresh', t('btn.reroll'));
+  setBtn('btn-backup-email', 'mail', t('btn.emailBackup'));
+  setBtn('btn-drive-quick', 'cloud', t('btn.driveQuick'));
+  setBtn('btn-drive-upload', 'upload', t('btn.driveUpload'));
+  setBtn('btn-drive-restore', 'download', t('btn.driveRestore'));
+  setBtn('btn-export-json', 'download', t('btn.exportJson'));
+  setBtn('btn-copy-code', 'copy', t('btn.copyCode'));
 
   const qlIc = document.getElementById('quick-log-icon');
   if (qlIc) qlIc.innerHTML = icon('bolt', 14);
@@ -220,9 +232,9 @@ function escapeHtml(str) {
 
 function formatRelDate(iso) {
   const d = daysSince(iso);
-  if (d === 0) return 'Today';
-  if (d === 1) return 'Yesterday';
-  return `${d}d ago`;
+  if (d === 0) return t('rel.today');
+  if (d === 1) return t('rel.yesterday');
+  return t('rel.daysAgo', { d });
 }
 
 function renderTaskCard(task, state) {
@@ -237,7 +249,7 @@ function renderTaskCard(task, state) {
       : `+${diff.xp} XP`;
 
   const abTags = (task.abilities || [])
-    .map(id => `<span class="tag tag-stat">+${ABILITIES.find(a => a.id === id)?.short || id}</span>`)
+    .map(id => `<span class="tag tag-stat">+${getAbilityShort(id)}</span>`)
     .join('');
 
   const skTags = (task.skillIds || [])
@@ -274,8 +286,8 @@ function renderTaskCard(task, state) {
   return `
     <div class="task-swipe-wrap" data-task-wrap="${task.id}">
       <div class="task-swipe-bg" data-swipe-bg="${task.id}">
-        <span>${icon('check', 14)} Complete</span>
-        <span>${icon('edit', 14)} Edit</span>
+        <span>${icon('check', 14)} ${t('swipe.complete')}</span>
+        <span>${icon('edit', 14)} ${t('swipe.edit')}</span>
       </div>
       <div class="task-card ${cardExtraClass}" data-task-id="${task.id}" draggable="true">
         <span class="task-drag-handle" data-drag-handle="${task.id}" title="Drag to reorder">${icon('drag', 14)}</span>
@@ -291,7 +303,7 @@ function renderTaskCard(task, state) {
             </div>
           </div>
           <div class="task-meta">
-            <span class="tag ${diff.tagClass}">${diff.label}</span>
+            <span class="tag ${diff.tagClass}">${getDifficultyLabel(diff.id)}</span>
             <span class="tag tag-rec">${st.scheduleBadge}</span>
             <span class="tag ${statusTagClass}">${st.statusBadge}</span>
             ${todTag}${abTags}${skTags}
@@ -325,15 +337,17 @@ export function renderApp(state, activeTrackerTab = 'today', uiOpts = {}) {
     const hasContent = totalItems > 0 || readiness.status !== 'good' || readiness.factors.length > 0;
 
     if (hasContent) {
+      const rLabelKey = readiness.label === 'Safe Room' ? 'readiness.safe' : `readiness.${readiness.status}`;
+      const alertText = totalItems === 1 ? t('briefing.alertOne') : t('briefing.alertMany', { n: totalItems });
       briefingEl.style.display = 'flex';
       briefingEl.classList.toggle('expanded', Boolean(briefingExpanded));
       briefingEl.innerHTML = `
         <button type="button" class="briefing-summary-btn" id="btn-toggle-briefing" aria-expanded="${Boolean(briefingExpanded)}">
           <div class="briefing-summary-left">
-            <span class="readiness-pill ${readiness.status}">${icon(rIconName, 13)} READINESS ${readiness.score}% · ${escapeHtml(readiness.label.toUpperCase())}</span>
+            <span class="readiness-pill ${readiness.status}">${icon(rIconName, 13)} ${t('briefing.readiness', { score: readiness.score, label: t(rLabelKey) })}</span>
             ${
               totalItems > 0
-                ? `<span class="briefing-count-badge ${hasDanger ? 'danger' : ''}">${totalItems} alert${totalItems > 1 ? 's' : ''}</span>`
+                ? `<span class="briefing-count-badge ${hasDanger ? 'danger' : ''}">${alertText}</span>`
                 : `<span style="font-size:11.5px;color:var(--text-muted);">${escapeHtml(readiness.advice)}</span>`
             }
           </div>
@@ -342,7 +356,7 @@ export function renderApp(state, activeTrackerTab = 'today', uiOpts = {}) {
         <div class="briefing-details">
           <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
             <span style="font-size:12px;color:var(--text-muted);">${escapeHtml(readiness.advice)}</span>
-            ${readiness.suggestSafeRoom ? `<button class="btn btn-sm btn-gold" id="btn-briefing-saferoom">${icon('shield', 13)} Activate Safe Room</button>` : ''}
+            ${readiness.suggestSafeRoom ? `<button class="btn btn-sm btn-gold" id="btn-briefing-saferoom">${icon('shield', 13)} ${t('briefing.activateSafeRoom')}</button>` : ''}
           </div>
           ${
             alerts.length > 0
@@ -381,9 +395,8 @@ export function renderApp(state, activeTrackerTab = 'today', uiOpts = {}) {
   const filterEl = document.getElementById('ability-filter-banner');
   if (filterEl) {
     if (abilityFilter) {
-      const ab = ABILITIES.find(a => a.id === abilityFilter);
       filterEl.style.display = 'inline-flex';
-      filterEl.innerHTML = `${icon('filter', 12)} Filtering: <strong>${escapeHtml(ab?.label || abilityFilter)}</strong> <button type="button" id="btn-clear-ability-filter" title="Clear filter">${icon('x', 13)}</button>`;
+      filterEl.innerHTML = `${icon('filter', 12)} ${t('radar.filtering')} <strong>${escapeHtml(getAbilityLabel(abilityFilter))}</strong> <button type="button" id="btn-clear-ability-filter" title="${t('radar.clearFilter')}">${icon('x', 13)}</button>`;
     } else {
       filterEl.style.display = 'none';
     }
@@ -394,14 +407,13 @@ export function renderApp(state, activeTrackerTab = 'today', uiOpts = {}) {
   if (smartSortBtn) {
     const on = state.settings?.smartSortEnabled !== false;
     smartSortBtn.classList.toggle('active', on);
-    smartSortBtn.innerHTML = on ? `${icon('clock', 13)}<span>Smart</span>` : `${icon('sort', 13)}<span>Manual</span>`;
+    smartSortBtn.innerHTML = on ? `${icon('clock', 13)}<span>${t('btn.smart')}</span>` : `${icon('sort', 13)}<span>${t('btn.manual')}</span>`;
   }
 
   // Calendar Corner
   const now = new Date();
-  const dayNames = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
   document.getElementById('cal-date').textContent = `${now.getMonth() + 1}/${now.getDate()}`;
-  document.getElementById('cal-day').textContent = dayNames[now.getDay()];
+  document.getElementById('cal-day').textContent = getDayShortName(now.getDay());
 
   const lvl = getLevelInfo(state.totalXp, state.settings.titleTrack || 'arcana');
   const { ranks, fitCap } = getAbilityRankSnapshot(state);
@@ -431,7 +443,7 @@ export function renderApp(state, activeTrackerTab = 'today', uiOpts = {}) {
   if (srBanner) {
     if (isSafeRoomActive(state)) {
       srBanner.style.display = 'flex';
-      srBanner.innerHTML = `<span>${icon('shield', 14)} SAFE ROOM ACTIVE (${safeRoomDaysLeft(state)}d left)</span><span>DECAY PAUSED</span>`;
+      srBanner.innerHTML = `<span>${icon('shield', 14)} ${t('status.safeRoom', { days: safeRoomDaysLeft(state) })}</span><span>${t('status.decayPaused')}</span>`;
     } else {
       srBanner.style.display = 'none';
     }
@@ -447,14 +459,14 @@ export function renderApp(state, activeTrackerTab = 'today', uiOpts = {}) {
     avatarContent.innerHTML = DEFAULT_PIXEL_AVATAR;
   }
 
-  document.getElementById('char-name').textContent = state.profile.name || 'New Player';
+  document.getElementById('char-name').textContent = state.profile.name || t('profile.newPlayer');
   document.getElementById('char-class').textContent = state.profile.customClass || lvl.title;
-  document.getElementById('overall-rank').innerHTML = `<span>AVG RANK ${avgRank} / 5</span>`;
+  document.getElementById('overall-rank').innerHTML = `<span>${t('profile.avgRank', { val: avgRank })}</span>`;
 
   document.getElementById('vital-age').textContent = state.profile.age ? `${state.profile.age}` : '—';
   document.getElementById('vital-height').textContent = state.profile.heightCm ? `${state.profile.heightCm}cm` : '—';
   document.getElementById('vital-weight').textContent = state.profile.weightKg ? `${state.profile.weightKg}kg` : '—';
-  document.getElementById('char-goal').textContent = state.profile.goal || 'Set your main goal in Edit Profile.';
+  document.getElementById('char-goal').textContent = state.profile.goal || t('profile.defaultGoal');
 
   // Scientific BMI Fitness Gate (+ Physique Title ONLY when Health Connect has actual body fat data)
   const bmiCard = document.getElementById('bmi-card');
@@ -467,10 +479,10 @@ export function renderApp(state, activeTrackerTab = 'today', uiOpts = {}) {
   );
   const bfText = hcHasBody ? ` · BF ${state.healthConnect.bodyFatPct}%` : '';
   document.getElementById('bmi-value').textContent = (fitCap.bmi ? `BMI ${fitCap.bmi.toFixed(1)}` : 'BMI —') + bfText;
-  document.getElementById('bmi-badge').textContent = `MAX FITNESS: RANK ${fitCap.maxRank}`;
+  document.getElementById('bmi-badge').textContent = t('profile.bmiMax', { rank: fitCap.maxRank });
   document.getElementById('bmi-desc').textContent = fitCap.rangeKg
-    ? `${fitCap.label}. Healthy range for your height: ${fitCap.rangeKg}.`
-    : 'Add height & weight to unlock scientific Fitness Rank 5 calibration.';
+    ? `${fitCap.label}. (${fitCap.rangeKg})`
+    : t('profile.bmiEmpty');
 
   const physiqueEl = document.getElementById('physique-badge');
   const physique = hcHasBody
@@ -497,20 +509,20 @@ export function renderApp(state, activeTrackerTab = 'today', uiOpts = {}) {
   const statusItems = [];
 
   if (streak >= 1) {
-    statusItems.push(`<div class="status-pill buff"><span>${icon('flame', 13)} ${streak}-DAY STREAK</span><span>BEST: ${state.stats?.bestStreak || streak}d</span></div>`);
+    statusItems.push(`<div class="status-pill buff"><span>${icon('flame', 13)} ${t('status.streak', { n: streak })}</span><span>${t('status.best', { n: state.stats?.bestStreak || streak })}</span></div>`);
   }
 
   const todayAbs = getTodayTrainedAbilities(state);
   if (todayAbs.size >= 3) {
-    statusItems.push(`<div class="status-pill buff"><span>${icon('bolt', 13)} BALANCED DAY COMBO</span><span>${todayAbs.size}/5 STATS</span></div>`);
+    statusItems.push(`<div class="status-pill buff"><span>${icon('bolt', 13)} ${t('status.comboDone')}</span><span>${todayAbs.size}/5</span></div>`);
   } else if (todayAbs.size > 0) {
-    statusItems.push(`<div class="status-pill warn"><span>${icon('bolt', 13)} COMBO PROGRESS</span><span>${todayAbs.size}/3 STATS TODAY</span></div>`);
+    statusItems.push(`<div class="status-pill warn"><span>${icon('bolt', 13)} ${t('status.comboProg')}</span><span>${todayAbs.size}/3</span></div>`);
   }
 
   if (isWellRestedToday(state)) {
-    statusItems.push(`<div class="status-pill buff"><span>${icon('moon', 13)} WELL-RESTED (${state.healthConnect.lastSleepHours}h)</span><span>+10% XP</span></div>`);
+    statusItems.push(`<div class="status-pill buff"><span>${icon('moon', 13)} ${t('status.wellRested', { h: state.healthConnect.lastSleepHours })}</span><span>+10% XP</span></div>`);
   } else if (isFatiguedToday(state)) {
-    statusItems.push(`<div class="status-pill debuff"><span>${icon('alert', 13)} FATIGUED (${state.healthConnect.lastSleepHours}h sleep)</span><span>REST UP</span></div>`);
+    statusItems.push(`<div class="status-pill debuff"><span>${icon('alert', 13)} ${t('status.fatigued', { h: state.healthConnect.lastSleepHours })}</span><span>${t('status.restUp')}</span></div>`);
   }
 
   if (hcOn && state.healthConnect?.stepsDate === todayKey() && state.healthConnect?.todaySteps > 0) {
@@ -524,7 +536,7 @@ export function renderApp(state, activeTrackerTab = 'today', uiOpts = {}) {
   }
 
   if (fitCap.status === 'capped') {
-    statusItems.push(`<div class="status-pill warn"><span>${icon('alert', 13)} FITNESS CAP (RANK ${fitCap.maxRank})</span><span>BMI ${fitCap.bmi.toFixed(1)}</span></div>`);
+    statusItems.push(`<div class="status-pill warn"><span>${icon('alert', 13)} ${t('status.fitCap', { rank: fitCap.maxRank })}</span><span>BMI ${fitCap.bmi.toFixed(1)}</span></div>`);
   }
   for (const ab of ABILITIES) {
     const entry = state.abilities[ab.id];
@@ -534,11 +546,11 @@ export function renderApp(state, activeTrackerTab = 'today', uiOpts = {}) {
     if (idle >= grace) {
       statusItems.push(`<div class="status-pill debuff"><span>${icon('arrowDown', 13)} ${ab.decayName.toUpperCase()}</span><span>${idle}d (−${ab.decayPerDay}/d)</span></div>`);
     } else if (idle >= Math.max(1, grace - 2)) {
-      statusItems.push(`<div class="status-pill warn"><span>${icon('clock', 13)} ${ab.short} DECAY RISK</span><span>${grace - idle}d left</span></div>`);
+      statusItems.push(`<div class="status-pill warn"><span>${icon('clock', 13)} ${t('status.decayRisk', { ab: getAbilityShort(ab.id) })}</span><span>${t('status.daysLeft', { d: grace - idle })}</span></div>`);
     }
   }
   if (statusItems.length === 0) {
-    statusItems.push(`<div class="status-pill buff"><span>${icon('sparkles', 13)} ALL STATS STABLE</span><span>READY</span></div>`);
+    statusItems.push(`<div class="status-pill buff"><span>${icon('sparkles', 13)} ${t('status.allStable')}</span><span>${t('status.ready')}</span></div>`);
   }
   statusList.innerHTML = statusItems.join('');
 
@@ -548,20 +560,20 @@ export function renderApp(state, activeTrackerTab = 'today', uiOpts = {}) {
   const activeInspect = selectedRadarAbility || abilityFilter;
   if (detailBar) {
     if (activeInspect && ranks[activeInspect]) {
-      const abObj = ABILITIES.find(a => a.id === activeInspect);
       const rInfo = ranks[activeInspect];
       const curXp = state.abilities[activeInspect]?.xp || 0;
       const idle = daysSince(state.abilities[activeInspect]?.lastActivity);
-      const needTxt = rInfo.isMax ? 'MAX RANK' : `${Math.max(0, rInfo.nextMinXp - curXp)} XP to Rank ${rInfo.rank + 1}`;
+      const needTxt = rInfo.isMax ? t('radar.maxRank') : t('radar.xpToNext', { xp: Math.max(0, rInfo.nextMinXp - curXp), rank: rInfo.rank + 1 });
+      const idleTxt = idle === 0 ? t('radar.trainedToday') : t('radar.trainedAgo', { d: idle });
       const isFiltered = abilityFilter === activeInspect;
       detailBar.style.display = 'flex';
       detailBar.innerHTML = `
         <div style="min-width:0;">
-          <div style="font-weight:900;font-size:13px;color:var(--text-bright);">${escapeHtml(abObj?.label || activeInspect)} · <span style="color:var(--accent-gold);">Rank ${rInfo.rank} (${escapeHtml(rInfo.title)})</span></div>
-          <div style="font-size:11px;color:var(--text-muted);font-family:var(--font-mono);margin-top:2px;">${curXp} XP · ${needTxt} · Last trained ${idle === 0 ? 'today' : `${idle}d ago`}</div>
+          <div style="font-weight:900;font-size:13px;color:var(--text-bright);">${escapeHtml(getAbilityLabel(activeInspect))} · <span style="color:var(--accent-gold);">Rank ${rInfo.rank} (${escapeHtml(rInfo.title)})</span></div>
+          <div style="font-size:11px;color:var(--text-muted);font-family:var(--font-mono);margin-top:2px;">${curXp} XP · ${needTxt} · ${idleTxt}</div>
         </div>
         <button type="button" class="btn btn-sm ${isFiltered ? 'btn-primary' : 'btn-gold'}" data-toggle-ability-filter="${activeInspect}">
-          ${icon('filter', 12)} ${isFiltered ? 'Clear Filter' : 'Filter Tasks & Skills'}
+          ${icon('filter', 12)} ${isFiltered ? t('radar.clearFilter') : t('radar.filterBtn')}
         </button>
       `;
     } else {
@@ -578,9 +590,10 @@ export function renderApp(state, activeTrackerTab = 'today', uiOpts = {}) {
     const capNote = r.capped ? `<div class="ab-cap">BMI Cap (R${r.rawRank})</div>` : '';
     const decayNote = xp > 0 && idle >= grace ? `<div class="ab-decay-risk">Decaying</div>` : '';
     const isSel = activeInspect === ab.id;
+    const abName = getAbilityLabel(ab.id);
     return `
-      <div class="ability-mini" data-radar-ability="${ab.id}" style="cursor:pointer;${isSel ? 'border-color:var(--accent-gold);box-shadow:0 0 0 1px var(--accent-gold);' : ''}" title="${ab.label} · Rank ${r.rank} (${r.title}) · ${xp} XP${r.isMax ? ' (MAX)' : ` · Next Rank at ${r.nextMinXp} XP`}">
-        <div class="ab-name">${ab.label}</div>
+      <div class="ability-mini" data-radar-ability="${ab.id}" style="cursor:pointer;${isSel ? 'border-color:var(--accent-gold);box-shadow:0 0 0 1px var(--accent-gold);' : ''}" title="${abName} · Rank ${r.rank} (${r.title}) · ${xp} XP">
+        <div class="ab-name">${abName}</div>
         <div class="ab-rank-num">R${r.rank}</div>
         <div class="ab-rank-title">${r.title}</div>
         <div class="ab-xp">${xp} XP</div>
@@ -602,13 +615,13 @@ export function renderApp(state, activeTrackerTab = 'today', uiOpts = {}) {
 
   if (visibleSkills.length === 0) {
     skillsList.innerHTML = abilityFilter
-      ? `<div class="empty-state">No skills linked to this ability yet. Click <strong>+ Skill</strong> or clear the filter.</div>`
-      : `<div class="empty-state">No skills tracked yet. Click <strong>+ Skill</strong> to add Python, classes, books, or workouts.</div>`;
+      ? `<div class="empty-state">${t('empty.skillsFiltered')}</div>`
+      : `<div class="empty-state">${t('empty.skills')}</div>`;
   } else {
     skillsList.innerHTML = visibleSkills
       .map(sk => {
         const m = getSkillMastery(sk.xp);
-        const abLabel = ABILITIES.find(a => a.id === sk.linkedAbility)?.label || 'General';
+        const abLabel = getAbilityLabel(sk.linkedAbility);
         const glyphs = mode === 'moons' ? renderMoonGlyphs(m.stars) : renderStarGlyphs(m.stars);
         const iconSrc = sk.iconImage || getAbilityIconUrl(sk.linkedAbility);
         const iconMarkup = `<img src="${iconSrc}" alt="${escapeHtml(abLabel)}"/>`;
@@ -659,14 +672,14 @@ export function renderApp(state, activeTrackerTab = 'today', uiOpts = {}) {
   if (bountyList && bountiesData) {
     bountyList.innerHTML = (bountiesData.items || [])
       .map(b => {
-        const abLabel = ABILITIES.find(a => a.id === b.abilityId)?.short || b.abilityId;
+        const abLabel = getAbilityShort(b.abilityId);
         return `
           <div class="bounty-row ${b.claimed ? 'claimed' : ''}">
             <div style="min-width:0;">
               <div style="font-weight:800;color:var(--text-bright);">${escapeHtml(b.title)}</div>
               <div style="font-size:10.5px;color:var(--text-muted);font-family:var(--font-mono);margin-top:2px;">+${abLabel} · +${b.xp} XP · +${b.gold} G</div>
             </div>
-            <button class="btn btn-sm ${b.claimed ? '' : 'btn-gold'}" data-claim-bounty="${b.id}" ${b.claimed ? 'disabled' : ''}>${b.claimed ? icon('check', 13) : 'Claim'}</button>
+            <button class="btn btn-sm ${b.claimed ? '' : 'btn-gold'}" data-claim-bounty="${b.id}" ${b.claimed ? 'disabled' : ''}>${b.claimed ? icon('check', 13) : t('btn.claim')}</button>
           </div>
         `;
       })
@@ -674,7 +687,7 @@ export function renderApp(state, activeTrackerTab = 'today', uiOpts = {}) {
     const rerollBtn = document.getElementById('btn-reroll-bounties');
     if (rerollBtn) {
       rerollBtn.disabled = (bountiesData.rerollsUsed || 0) >= 1;
-      rerollBtn.innerHTML = (bountiesData.rerollsUsed || 0) >= 1 ? 'Rerolled' : `${icon('refresh', 13)}<span>Reroll</span>`;
+      rerollBtn.innerHTML = (bountiesData.rerollsUsed || 0) >= 1 ? t('btn.rerolled') : `${icon('refresh', 13)}<span>${t('btn.reroll')}</span>`;
     }
   }
 
@@ -710,14 +723,14 @@ export function renderApp(state, activeTrackerTab = 'today', uiOpts = {}) {
       ? state.logs.filter(l => (l.abilities || []).includes(abilityFilter))
       : state.logs;
     if (visibleLogs.length === 0) {
-      listEl.innerHTML = `<div class="empty-state">No history yet. Complete a task or log a setback to start your chronicle.</div>`;
+      listEl.innerHTML = `<div class="empty-state">${t('empty.logs')}</div>`;
     } else {
       listEl.innerHTML = visibleLogs
         .slice(0, 60)
         .map(entry => {
           const isPen = entry.type === 'penalty';
           const abTags = (entry.abilities || [])
-            .map(id => `<span class="tag ${isPen ? 'tag-penalty' : 'tag-stat'}">${isPen ? '−' : '+'}${ABILITIES.find(a => a.id === id)?.short || id}</span>`)
+            .map(id => `<span class="tag ${isPen ? 'tag-penalty' : 'tag-stat'}">${isPen ? '−' : '+'}${getAbilityShort(id)}</span>`)
             .join('');
           const skTags = (entry.skillIds || [])
             .map(id => {
@@ -732,12 +745,12 @@ export function renderApp(state, activeTrackerTab = 'today', uiOpts = {}) {
                 <div class="task-title">${escapeHtml(entry.title)}</div>
                 <div style="display:flex;align-items:center;gap:4px;">
                   <div class="task-xp" style="${isPen ? 'color:var(--accent-danger);' : ''}">${xpText}</div>
-                  ${isPen ? '' : `<button class="task-more-btn" data-edit-log="${entry.id}" title="Edit title / relink skill &amp; stats">${icon('edit', 13)}</button>`}
+                  ${isPen ? '' : `<button class="task-more-btn" data-edit-log="${entry.id}" title="${t('btn.edit')}">${icon('edit', 13)}</button>`}
                   <button class="task-more-btn" data-delete-log="${entry.id}" title="Delete &amp; reverse XP" style="color:var(--accent-danger);">${icon('trash', 13)}</button>
                 </div>
               </div>
               <div class="task-meta">
-                <span class="tag ${isPen ? 'tag-penalty' : 'tag-rec'}">${isPen ? (entry.auto ? 'Auto Decay' : 'Penalty') : 'Completed'}</span>
+                <span class="tag ${isPen ? 'tag-penalty' : 'tag-rec'}">${isPen ? (entry.auto ? t('log.autoDecay') : t('log.penalty')) : t('log.completed')}</span>
                 ${abTags}${skTags}
                 <span style="margin-left:auto;font-size:10px;color:var(--text-muted);font-family:var(--font-mono);">${formatRelDate(entry.timestamp)}</span>
               </div>
@@ -766,10 +779,10 @@ export function renderApp(state, activeTrackerTab = 'today', uiOpts = {}) {
   if (filteredTasks.length === 0) {
     const msg =
       activeTrackerTab === 'today'
-        ? 'No tasks scheduled for today. Click <strong>+ New Task</strong> to add daily, weekly, or recurring tasks!'
+        ? t('empty.tasksToday')
         : activeTrackerTab === 'week'
-        ? 'Nothing scheduled for this week yet.'
-        : 'No recurring tasks yet. Try adding a Weekday, Spaced, or Weekly Goalpost habit!';
+        ? t('empty.tasksWeek')
+        : t('empty.tasksRecurring');
     listEl.innerHTML = `<div class="empty-state">${msg}</div>`;
   } else {
     listEl.innerHTML = filteredTasks.map(t => renderTaskCard(t, state)).join('');
@@ -783,7 +796,7 @@ export function renderBossesPage(state) {
   const grid = document.getElementById('boss-grid');
   const bosses = state.bosses || [];
   if (bosses.length === 0) {
-    grid.innerHTML = `<div class="card empty-state" style="grid-column:1/-1;">No active Boss Fights. Click <strong>+ Summon Boss</strong> to turn an exam, big project, or deadline into a Boss with an HP bar!</div>`;
+    grid.innerHTML = `<div class="card empty-state" style="grid-column:1/-1;">${t('empty.bosses')}</div>`;
     return;
   }
 
@@ -849,7 +862,7 @@ export function renderBossesPage(state) {
 export function renderTrophiesPage(state, category = 'All') {
   const unlockedMap = state.achievements?.unlocked || {};
   const unlockedCount = Object.keys(unlockedMap).length;
-  document.getElementById('ach-progress-label').textContent = `${unlockedCount} / ${ACHIEVEMENTS.length} UNLOCKED`;
+  document.getElementById('ach-progress-label').textContent = t('ach.unlocked', { n: unlockedCount, total: ACHIEVEMENTS.length });
 
   // Equippable Titles Bar
   const titles = getUnlockedTitles(state);
@@ -857,9 +870,9 @@ export function renderTrophiesPage(state, category = 'All') {
   if (titles.length > 0) {
     titleBar.style.display = 'block';
     titleBar.innerHTML = `
-      <div style="font-size:10.5px;font-weight:800;color:var(--accent-gold);text-transform:uppercase;margin-bottom:6px;">Unlocked Equippable Titles (Click to Equip)</div>
+      <div style="font-size:10.5px;font-weight:800;color:var(--accent-gold);text-transform:uppercase;margin-bottom:6px;">${t('ach.titlesBar')}</div>
       <div class="chip-selector">
-        <button class="chip-option ${!state.profile.customClass ? 'selected' : ''}" data-equip-title="">Auto Level Title</button>
+        <button class="chip-option ${!state.profile.customClass ? 'selected' : ''}" data-equip-title="">${t('ach.autoTitle')}</button>
         ${titles
           .map(
             t =>
@@ -911,10 +924,10 @@ export function renderStatsPage(state) {
   const unlockedCount = Object.keys(state.achievements?.unlocked || {}).length;
 
   document.getElementById('stats-summary-row').innerHTML = `
-    <div class="vital-box"><div class="vital-label">Current Streak</div><div class="vital-value" style="color:var(--accent-gold);">${icon('flame', 16)} ${liveStreak}d</div></div>
-    <div class="vital-box"><div class="vital-label">Focus Time</div><div class="vital-value">${icon('timer', 16)} ${focusHrs}h</div></div>
-    <div class="vital-box"><div class="vital-label">Bosses Slain</div><div class="vital-value" style="color:var(--accent-danger);">${icon('sword', 16)} ${st.bossesDefeated || 0}</div></div>
-    <div class="vital-box"><div class="vital-label">Trophies</div><div class="vital-value" style="color:var(--accent-emerald);">${icon('trophy', 16)} ${unlockedCount}/${ACHIEVEMENTS.length}</div></div>
+    <div class="vital-box"><div class="vital-label">${t('stats.streak')}</div><div class="vital-value" style="color:var(--accent-gold);">${icon('flame', 16)} ${liveStreak}d</div></div>
+    <div class="vital-box"><div class="vital-label">${t('stats.focusTime')}</div><div class="vital-value">${icon('timer', 16)} ${focusHrs}h</div></div>
+    <div class="vital-box"><div class="vital-label">${t('stats.bossesSlain')}</div><div class="vital-value" style="color:var(--accent-danger);">${icon('sword', 16)} ${st.bossesDefeated || 0}</div></div>
+    <div class="vital-box"><div class="vital-label">${t('stats.trophies')}</div><div class="vital-value" style="color:var(--accent-emerald);">${icon('trophy', 16)} ${unlockedCount}/${ACHIEVEMENTS.length}</div></div>
   `;
 
   renderActivityHeatmap(document.getElementById('stats-heatmap'), state);
@@ -929,13 +942,13 @@ export function renderStatsPage(state) {
   if (prsEl) {
     const pr = state.personalRecords || {};
     const prItems = [
-      { label: 'Best Steps Day', val: pr.bestSteps ? pr.bestSteps.value.toLocaleString() : '—', meta: pr.bestSteps?.date || 'Sync Health Connect' },
-      { label: 'Longest Run', val: pr.longestRunKm ? `${pr.longestRunKm.value} km` : '—', meta: pr.longestRunKm?.date || 'Log a 1km+ run' },
-      { label: 'Fastest Pace', val: pr.fastestPaceMinPerKm ? pr.fastestPaceMinPerKm.label : '—', meta: pr.fastestPaceMinPerKm?.date || 'Run 2km+ to track' },
-      { label: 'Longest Workout', val: pr.longestWorkoutMin ? `${pr.longestWorkoutMin.value}m` : '—', meta: pr.longestWorkoutMin?.title || 'Sync Hevy / Health' },
-      { label: 'Longest Focus', val: pr.longestFocusMin ? `${pr.longestFocusMin.value}m` : '—', meta: pr.longestFocusMin?.date || 'Complete Focus timer' },
-      { label: 'Best Single Day', val: pr.bestDayXp ? `+${pr.bestDayXp.value} XP` : '—', meta: pr.bestDayXp?.date || 'Keep grinding!' },
-      { label: 'Best Week', val: pr.bestWeekXp ? `+${pr.bestWeekXp.value} XP` : '—', meta: pr.bestWeekXp?.weekStart ? `Wk of ${pr.bestWeekXp.weekStart}` : 'Complete a week' },
+      { label: t('pr.steps'), val: pr.bestSteps ? pr.bestSteps.value.toLocaleString() : '—', meta: pr.bestSteps?.date || 'Health Connect' },
+      { label: t('pr.run'), val: pr.longestRunKm ? `${pr.longestRunKm.value} km` : '—', meta: pr.longestRunKm?.date || '1km+' },
+      { label: t('pr.pace'), val: pr.fastestPaceMinPerKm ? pr.fastestPaceMinPerKm.label : '—', meta: pr.fastestPaceMinPerKm?.date || '2km+' },
+      { label: t('pr.workout'), val: pr.longestWorkoutMin ? `${pr.longestWorkoutMin.value}m` : '—', meta: pr.longestWorkoutMin?.title || 'Hevy / Health' },
+      { label: t('pr.focus'), val: pr.longestFocusMin ? `${pr.longestFocusMin.value}m` : '—', meta: pr.longestFocusMin?.date || 'Focus Timer' },
+      { label: t('pr.dayXp'), val: pr.bestDayXp ? `+${pr.bestDayXp.value} XP` : '—', meta: pr.bestDayXp?.date || '—' },
+      { label: t('pr.weekXp'), val: pr.bestWeekXp ? `+${pr.bestWeekXp.value} XP` : '—', meta: pr.bestWeekXp?.weekStart ? `${pr.bestWeekXp.weekStart}` : '—' },
     ];
     prsEl.innerHTML = `<div class="pr-grid">${prItems
       .map(
@@ -1018,8 +1031,8 @@ export function renderShopPage(state) {
           </div>
           <div style="font-size:11.5px;color:var(--text-muted);flex:1;">${escapeHtml(item.desc || 'Personal reward')}</div>
           <div style="display:flex;justify-content:space-between;align-items:center;margin-top:6px;">
-            <span style="font-family:monospace;font-size:15px;font-weight:900;color:var(--accent-gold);">${item.cost} G</span>
-            <button class="btn btn-sm ${canAfford ? 'btn-gold' : ''}" data-redeem-shop="${item.id}" ${canAfford ? '' : 'disabled'}>Redeem</button>
+            <span style="font-family:var(--font-mono);font-size:15px;font-weight:900;color:var(--accent-gold);">${item.cost} G</span>
+            <button class="btn btn-sm ${canAfford ? 'btn-gold' : ''}" data-redeem-shop="${item.id}" ${canAfford ? '' : 'disabled'}>${t('btn.redeem')}</button>
           </div>
         </div>
       `;
@@ -1028,7 +1041,7 @@ export function renderShopPage(state) {
 
   const redList = document.getElementById('shop-redemptions');
   if (!state.redemptions || state.redemptions.length === 0) {
-    redList.innerHTML = `<div class="empty-state">No rewards redeemed yet. Earn Gold by completing tasks &amp; Bosses!</div>`;
+    redList.innerHTML = `<div class="empty-state">${t('empty.redemptions')}</div>`;
   } else {
     redList.innerHTML = state.redemptions
       .slice(0, 20)

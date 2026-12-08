@@ -9,8 +9,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=JetBrains+Mono:wght@600;800&family=Space+Grotesk:wght@600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./css/themes.css?v=11" />
-  <link rel="stylesheet" href="./css/style.css?v=11" />
+  <link rel="stylesheet" href="./css/themes.css?v=12" />
+  <link rel="stylesheet" href="./css/style.css?v=12" />
 </head>
 <body>
   <div class="bg-geometry" aria-hidden="true"></div>
@@ -40,12 +40,12 @@
           <span class="date-day" id="cal-day">SUN</span>
         </div>
         <nav class="page-nav" aria-label="Main views">
-          <button class="page-nav-btn active" data-page="status"><span>STATUS</span></button>
-          <button class="page-nav-btn" data-page="bosses"><span>BOSSES</span></button>
-          <button class="page-nav-btn" data-page="shop"><span>SHOP</span></button>
-          <button class="page-nav-btn" data-page="trophies"><span>TROPHIES</span></button>
-          <button class="page-nav-btn" data-page="stats"><span>STATS</span></button>
-          <button class="page-nav-btn" data-page="config"><span>CONFIG</span></button>
+          <button class="page-nav-btn active" data-page="status"><span data-i18n="nav.status">STATUS</span></button>
+          <button class="page-nav-btn" data-page="bosses"><span data-i18n="nav.bosses">BOSSES</span></button>
+          <button class="page-nav-btn" data-page="shop"><span data-i18n="nav.shop">SHOP</span></button>
+          <button class="page-nav-btn" data-page="trophies"><span data-i18n="nav.trophies">TROPHIES</span></button>
+          <button class="page-nav-btn" data-page="stats"><span data-i18n="nav.stats">STATS</span></button>
+          <button class="page-nav-btn" data-page="config"><span data-i18n="nav.config">CONFIG</span></button>
         </nav>
         <button class="mobile-nav-trigger" id="btn-mobile-drawer" aria-label="Open Navigation Menu">
           <span id="mobile-nav-label">STATUS</span>
@@ -67,9 +67,9 @@
 
       <div class="topbar-actions">
         <button class="gold-pill" id="hud-gold" title="Open Reward Shop">0 G</button>
-        <button class="btn btn-primary" id="btn-open-task">+ Task</button>
+        <button class="btn btn-primary" id="btn-open-task" data-i18n="btn.newTask">+ Task</button>
         <button class="btn btn-gold" id="btn-open-timer" title="Focus / Pomodoro Timer">Focus</button>
-        <button class="btn btn-danger" id="btn-open-penalty">Setback</button>
+        <button class="btn btn-danger" id="btn-open-penalty" data-i18n="btn.setback">Setback</button>
         <button class="btn btn-icon-only" id="btn-toggle-sound" title="Toggle RPG Sound Effects" aria-label="Sound"></button>
         <button class="btn btn-icon-only" id="btn-open-tutorial" title="Tutorial &amp; Guide" aria-label="Guide">?</button>
       </div>
@@ -84,9 +84,9 @@
       <!-- STATUS FOCUS SWITCHER (TODAY / CHARACTER / FULL) -->
       <div class="status-focus-bar" id="status-focus-bar" style="grid-column:1/-1;">
         <div class="segmented-control" role="tablist" aria-label="Dashboard focus mode">
-          <button type="button" class="seg-btn" data-status-focus="today">Today</button>
-          <button type="button" class="seg-btn" data-status-focus="character">Character</button>
-          <button type="button" class="seg-btn seg-desktop-only active" data-status-focus="full">Full View</button>
+          <button type="button" class="seg-btn" data-status-focus="today" data-i18n="focus.today">Today</button>
+          <button type="button" class="seg-btn" data-status-focus="character" data-i18n="focus.character">Character</button>
+          <button type="button" class="seg-btn seg-desktop-only active" data-status-focus="full" data-i18n="focus.full">Full View</button>
         </div>
         <div id="ability-filter-banner" class="ability-filter-pill" style="display:none;"></div>
       </div>
@@ -95,7 +95,7 @@
       <section class="column col-character">
         <div class="card">
           <div class="card-header">
-            <span class="card-title">Profile</span>
+            <span class="card-title" data-i18n="card.profile">Profile</span>
             <div style="display:flex;gap:5px;">
               <button class="btn btn-sm" id="btn-open-saferoom" title="Safe Room (Rest / Vacation Decay Freeze)">Rest</button>
               <button class="btn btn-sm" id="btn-export-card" title="Export Shareable Character Card PNG">Card</button>
@@ -108,7 +108,7 @@
           <div class="profile-hero">
             <div class="avatar-container" id="avatar-container" title="Click to upload your photo">
               <div id="avatar-content" style="width:100%;height:100%;"></div>
-              <div class="avatar-overlay">Change<br/>Photo</div>
+              <div class="avatar-overlay" data-i18n="profile.changePhoto">Change<br/>Photo</div>
             </div>
             <div style="min-width:0;flex:1;">
               <div class="char-name" id="char-name">New Player</div>
@@ -119,21 +119,21 @@
 
           <div class="vitals-grid">
             <div class="vital-box">
-              <div class="vital-label">Age</div>
+              <div class="vital-label" data-i18n="vital.age">Age</div>
               <div class="vital-value" id="vital-age">—</div>
             </div>
             <div class="vital-box">
-              <div class="vital-label">Height</div>
+              <div class="vital-label" data-i18n="vital.height">Height</div>
               <div class="vital-value" id="vital-height">—</div>
             </div>
             <div class="vital-box">
-              <div class="vital-label">Weight</div>
+              <div class="vital-label" data-i18n="vital.weight">Weight</div>
               <div class="vital-value" id="vital-weight">—</div>
             </div>
           </div>
 
           <div class="goal-banner">
-            <div class="goal-kicker">Main Goal</div>
+            <div class="goal-kicker" data-i18n="profile.mainGoal">Main Goal</div>
             <div class="goal-text" id="char-goal">Set your main goal in Edit Profile.</div>
           </div>
 
@@ -147,7 +147,7 @@
           </div>
 
           <div class="card-header" style="margin-top:4px;margin-bottom:10px;">
-            <span class="card-title" style="font-size:11px;">Status &amp; Decay</span>
+            <span class="card-title" style="font-size:11px;" data-i18n="card.statusDecay">Status &amp; Decay</span>
           </div>
           <div class="status-list" id="status-list"></div>
         </div>
@@ -157,8 +157,8 @@
       <section class="column col-center">
         <div class="card card-primary card-character">
           <div class="card-header">
-            <span class="card-title">Social Stats</span>
-            <span style="font-size:11px;color:var(--text-muted);font-family:var(--font-mono);font-weight:700;">TAP AXIS TO INSPECT</span>
+            <span class="card-title" data-i18n="card.socialStats">Social Stats</span>
+            <span style="font-size:11px;color:var(--text-muted);font-family:var(--font-mono);font-weight:700;" data-i18n="card.tapAxis">TAP AXIS TO INSPECT</span>
           </div>
           <div class="radar-wrapper" id="radar-container"></div>
           <div id="radar-detail-bar" class="radar-detail-bar" style="display:none;"></div>
@@ -167,13 +167,13 @@
 
         <div class="card card-silver card-character">
           <div class="card-header">
-            <span class="card-title">Skills</span>
+            <span class="card-title" data-i18n="card.skills">Skills</span>
             <div class="skill-controls">
               <div class="toggle-pill" role="group" aria-label="Skill mastery display">
-                <button id="btn-mode-moons" class="active">Moons</button>
-                <button id="btn-mode-stars">Stars</button>
+                <button id="btn-mode-moons" class="active" data-i18n="btn.moons">Moons</button>
+                <button id="btn-mode-stars" data-i18n="btn.stars">Stars</button>
               </div>
-              <button class="btn btn-sm btn-gold" id="btn-open-skill">+ Skill</button>
+              <button class="btn btn-sm btn-gold" id="btn-open-skill" data-i18n="btn.addSkill">+ Skill</button>
             </div>
           </div>
           <div class="skills-list" id="skills-list"></div>
@@ -181,7 +181,7 @@
 
         <div class="card card-primary card-today">
           <div class="card-header">
-            <span class="card-title">Daily Bounties</span>
+            <span class="card-title" data-i18n="card.bounties">Daily Bounties</span>
             <button class="btn btn-sm" id="btn-reroll-bounties" title="1 free reroll per day">Reroll</button>
           </div>
           <div class="bounty-list" id="bounty-list"></div>
@@ -192,12 +192,12 @@
       <section class="column column-right col-today">
         <div class="card card-danger">
           <div class="card-header">
-            <span class="card-title">Tasks &amp; Schedule</span>
+            <span class="card-title" data-i18n="card.tasks">Tasks &amp; Schedule</span>
             <div style="display:flex;gap:5px;flex-wrap:wrap;">
               <button class="btn btn-sm" id="btn-toggle-smart-sort" title="Toggle Time-of-Day Smart Sorting">Smart</button>
               <button class="btn btn-sm" id="btn-open-auto-plan" title="Weakest-Stat Weekly Auto-Planner">Plan</button>
-              <button class="btn btn-sm" id="btn-open-routine" title="Create 1-tap Quick Routine">+ Routine</button>
-              <button class="btn btn-sm btn-primary" id="btn-quick-task">+ Add</button>
+              <button class="btn btn-sm" id="btn-open-routine" title="Create 1-tap Quick Routine" data-i18n="btn.routine">+ Routine</button>
+              <button class="btn btn-sm btn-primary" id="btn-quick-task" data-i18n="btn.add">+ Add</button>
             </div>
           </div>
 
@@ -205,9 +205,9 @@
           <form class="quick-log-form" id="quick-log-form" autocomplete="off">
             <div class="quick-log-row">
               <span class="quick-log-icon" id="quick-log-icon"></span>
-              <input class="form-input quick-log-input" id="quick-log-input" placeholder='Quick log: "ran 5k cardio", "studied calc 90m hard"...' />
+              <input class="form-input quick-log-input" id="quick-log-input" data-i18n-placeholder="ql.placeholder" placeholder='Quick log: "ran 5k cardio", "studied calc 90m hard"...' />
               <kbd class="kbd-hint">Ctrl K</kbd>
-              <button type="submit" class="btn btn-sm btn-gold quick-log-submit" title="Parse &amp; log instantly">Log</button>
+              <button type="submit" class="btn btn-sm btn-gold quick-log-submit" title="Parse &amp; log instantly" data-i18n="btn.log">Log</button>
             </div>
             <div class="quick-log-preview" id="quick-log-preview" style="display:none;"></div>
           </form>
@@ -218,10 +218,10 @@
           <div class="routines-bar" id="routines-bar" style="display:none;"></div>
 
           <div class="tracker-tabs">
-            <button class="tracker-tab active" data-tracker-tab="today">Today</button>
-            <button class="tracker-tab" data-tracker-tab="week">Week</button>
-            <button class="tracker-tab" data-tracker-tab="recurring">Recurring</button>
-            <button class="tracker-tab" data-tracker-tab="log">Log</button>
+            <button class="tracker-tab active" data-tracker-tab="today" data-i18n="tab.today">Today</button>
+            <button class="tracker-tab" data-tracker-tab="week" data-i18n="tab.week">Week</button>
+            <button class="tracker-tab" data-tracker-tab="recurring" data-i18n="tab.recurring">Recurring</button>
+            <button class="tracker-tab" data-tracker-tab="log" data-i18n="tab.log">Log</button>
           </div>
 
           <div class="task-list" id="task-list"></div>
@@ -235,10 +235,10 @@
     <section id="view-bosses" style="display:none;">
       <div class="card card-danger" style="margin-bottom:16px;">
         <div class="card-header" style="margin-bottom:8px;">
-          <span class="card-title">Boss Fights · Deadlines &amp; Major Goals</span>
-          <button class="btn btn-gold btn-sm" id="btn-open-boss">+ Summon Boss</button>
+          <span class="card-title" data-i18n="card.bosses">Boss Fights · Deadlines &amp; Major Goals</span>
+          <button class="btn btn-gold btn-sm" id="btn-open-boss" data-i18n="btn.summonBoss">+ Summon Boss</button>
         </div>
-        <p class="config-note" style="margin-bottom:0;">
+        <p class="config-note" style="margin-bottom:0;" data-i18n="card.bossesNote">
           Turn major exams, projects, or deadlines into Bosses with HP bars. Completing linked tasks or checking off prep steps deals damage — beat the Boss before the deadline for massive XP!
         </p>
       </div>
@@ -251,19 +251,19 @@
     <section id="view-shop" style="display:none;">
       <div class="card" style="margin-bottom:16px;">
         <div class="card-header" style="margin-bottom:8px;">
-          <span class="card-title">Reward Shop · Spend Earned Gold</span>
+          <span class="card-title" data-i18n="card.shop">Reward Shop · Spend Earned Gold</span>
           <div style="display:flex;align-items:center;gap:10px;">
-            <span id="shop-gold-balance" style="font-family:monospace;font-size:15px;font-weight:900;color:var(--accent-gold);">0 G</span>
-            <button class="btn btn-gold btn-sm" id="btn-open-shop-item">+ New Reward</button>
+            <span id="shop-gold-balance" style="font-family:var(--font-mono);font-size:15px;font-weight:900;color:var(--accent-gold);">0 G</span>
+            <button class="btn btn-gold btn-sm" id="btn-open-shop-item" data-i18n="btn.newReward">+ New Reward</button>
           </div>
         </div>
-        <p class="config-note" style="margin-bottom:0;">
-          Every completed task, Focus session, Daily Bounty, and Boss Fight drops <strong>Gold (G)</strong>. Spend it here on guilt-free real-life rewards or extra Safe Room Recovery Passes.
+        <p class="config-note" style="margin-bottom:0;" data-i18n="card.shopNote">
+          Every completed task, Focus session, Daily Bounty, and Boss Fight drops Gold (G). Spend it here on guilt-free real-life rewards or extra Safe Room Recovery Passes.
         </p>
       </div>
       <div class="shop-grid" id="shop-grid" style="margin-bottom:18px;"></div>
       <div class="card card-silver">
-        <div class="card-header"><span class="card-title">Recent Redemptions</span></div>
+        <div class="card-header"><span class="card-title" data-i18n="card.redemptions">Recent Redemptions</span></div>
         <div id="shop-redemptions" class="skills-list"></div>
       </div>
     </section>
@@ -274,8 +274,8 @@
     <section id="view-trophies" style="display:none;">
       <div class="card" style="margin-bottom:16px;">
         <div class="card-header">
-          <span class="card-title">Achievements &amp; Pixel Badges</span>
-          <span id="ach-progress-label" style="font-family:monospace;font-weight:900;color:var(--accent-gold);">0 / 61 UNLOCKED</span>
+          <span class="card-title" data-i18n="card.trophies">Achievements &amp; Pixel Badges</span>
+          <span id="ach-progress-label" style="font-family:var(--font-mono);font-weight:900;color:var(--accent-gold);">0 / 61 UNLOCKED</span>
         </div>
         <div id="unlocked-titles-bar" style="display:none;margin-bottom:12px;padding:10px 12px;background:var(--bg-input);border-left:3px solid var(--accent-gold);"></div>
         <div class="ach-filters" id="ach-filters"></div>
@@ -292,21 +292,21 @@
         <div class="column">
           <div class="card card-primary">
             <div class="card-header">
-              <span class="card-title">16-Week Activity Heatmap</span>
+              <span class="card-title" data-i18n="card.heatmap">16-Week Activity Heatmap</span>
               <button class="btn btn-sm btn-gold" id="btn-open-review">Weekly Report Card</button>
             </div>
             <div id="stats-heatmap"></div>
           </div>
           <div class="card card-silver">
             <div class="card-header">
-              <span class="card-title">Weight &amp; Body Fat Trend</span>
+              <span class="card-title" data-i18n="card.bodyChart">Weight &amp; Body Fat Trend</span>
             </div>
             <div id="stats-body-chart"></div>
           </div>
           <div class="card">
             <div class="card-header">
-              <span class="card-title">Personal Records (PRs)</span>
-              <span style="font-size:10px;color:var(--accent-gold);font-family:var(--font-mono);font-weight:800;">+30 XP ON NEW PR</span>
+              <span class="card-title" data-i18n="card.prs">Personal Records (PRs)</span>
+              <span style="font-size:10px;color:var(--accent-gold);font-family:var(--font-mono);font-weight:800;" data-i18n="card.prBonus">+30 XP ON NEW PR</span>
             </div>
             <div id="stats-prs"></div>
           </div>
@@ -314,20 +314,20 @@
         <div class="column">
           <div class="card">
             <div class="card-header">
-              <span class="card-title">XP Gained · Last 14 Days</span>
+              <span class="card-title" data-i18n="card.xpChart">XP Gained · Last 14 Days</span>
             </div>
             <div id="stats-xp-chart"></div>
           </div>
           <div class="card card-danger">
             <div class="card-header">
-              <span class="card-title">Current Week Preview</span>
+              <span class="card-title" data-i18n="card.weekPreview">Current Week Preview</span>
             </div>
             <div id="stats-week-preview"></div>
           </div>
           <div class="card card-primary">
             <div class="card-header">
-              <span class="card-title">Smart Insights &amp; Readiness</span>
-              <button class="btn btn-sm btn-gold" id="btn-stats-auto-plan">Suggest Focus</button>
+              <span class="card-title" data-i18n="card.smartInsights">Smart Insights &amp; Readiness</span>
+              <button class="btn btn-sm btn-gold" id="btn-stats-auto-plan" data-i18n="btn.suggestFocus">Suggest Focus</button>
             </div>
             <div id="stats-insights"></div>
           </div>
@@ -336,31 +336,38 @@
     </section>
 
     <!-- ===================================================================
-         CONFIGURATIONS PAGE (THEMES, DECAY, OPTIONAL EMAIL & DRIVE BACKUP)
+         CONFIGURATIONS PAGE (LANGUAGE, THEMES, DECAY, OPTIONAL EMAIL & DRIVE BACKUP)
          =================================================================== -->
     <section id="view-config" style="display:none;">
       <div class="config-grid">
-        <!-- LEFT: VISUAL THEMES & COLORS + DECAY -->
+        <!-- LEFT: LANGUAGE, VISUAL THEMES & COLORS + DECAY -->
         <div class="column">
           <div class="card card-primary">
             <div class="card-header">
-              <span class="card-title">Visual Theme &amp; Colors</span>
-              <button type="button" class="btn btn-sm" id="btn-reset-colors">Reset Colors</button>
+              <span class="card-title" data-i18n="card.visualTheme">Visual Theme &amp; Colors</span>
+              <button type="button" class="btn btn-sm" id="btn-reset-colors" data-i18n="btn.resetColors">Reset Colors</button>
+            </div>
+            <div class="form-group" style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding-bottom:12px;border-bottom:1px solid var(--border-subtle);">
+              <label class="form-label" style="margin:0;" data-i18n="cfg.language">Language / Idioma</label>
+              <div class="toggle-pill" role="group" aria-label="Language selector">
+                <button type="button" id="btn-lang-en" class="active">English</button>
+                <button type="button" id="btn-lang-pt">Português</button>
+              </div>
             </div>
             <div class="form-group">
-              <label class="form-label">Select Theme (Dark &amp; Light)</label>
+              <label class="form-label" data-i18n="cfg.selectTheme">Select Theme (Dark &amp; Light)</label>
               <div class="theme-grid-modern" id="theme-grid"></div>
             </div>
             <div class="form-group">
-              <label class="form-label">Surface Style</label>
+              <label class="form-label" data-i18n="cfg.surfaceStyle">Surface Style</label>
               <div class="chip-selector" id="surface-style-group"></div>
             </div>
             <div class="form-group">
-              <label class="form-label" for="config-title-track">Level Title Progression</label>
+              <label class="form-label" for="config-title-track" data-i18n="cfg.titleTrack">Level Title Progression</label>
               <select class="form-select" id="config-title-track"></select>
             </div>
             <div class="form-group" style="margin-bottom:0;">
-              <label class="form-label">Accent Remix &amp; Live Color Pickers</label>
+              <label class="form-label" data-i18n="cfg.accentRemix">Accent Remix &amp; Live Color Pickers</label>
               <div class="chip-selector" id="accent-presets-row" style="margin-bottom:10px;"></div>
               <div class="color-pickers">
                 <div class="color-picker-box">
@@ -378,51 +385,51 @@
               </div>
             </div>
             <div class="form-group" style="margin-top:12px;padding-top:12px;border-top:1px solid var(--border-subtle);">
-              <label class="form-label">Interface Density &amp; Motion</label>
+              <label class="form-label" data-i18n="cfg.densityMotion">Interface Density &amp; Motion</label>
               <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:10px;">
-                <span style="font-size:12.5px;color:var(--text-main);">Layout spacing</span>
+                <span style="font-size:12.5px;color:var(--text-main);" data-i18n="cfg.spacing">Layout spacing</span>
                 <div class="toggle-pill" role="group" aria-label="Layout density">
-                  <button type="button" id="btn-density-comfortable" class="active">Comfortable</button>
-                  <button type="button" id="btn-density-compact">Compact</button>
+                  <button type="button" id="btn-density-comfortable" class="active" data-i18n="cfg.comfortable">Comfortable</button>
+                  <button type="button" id="btn-density-compact" data-i18n="cfg.compact">Compact</button>
                 </div>
               </div>
               <label style="display:flex;align-items:center;gap:8px;font-size:12.5px;margin-bottom:10px;cursor:pointer;">
                 <input type="checkbox" id="setting-reduced-motion" />
-                Reduce motion &amp; UI animations
+                <span data-i18n="cfg.reducedMotion">Reduce motion &amp; UI animations</span>
               </label>
             </div>
             <div class="form-group" style="margin-top:12px;padding-top:12px;border-top:1px solid var(--border-subtle);">
-              <label class="form-label">Audio &amp; Daily Reminders</label>
+              <label class="form-label" data-i18n="cfg.audioReminders">Audio &amp; Daily Reminders</label>
               <label style="display:flex;align-items:center;gap:8px;font-size:12.5px;margin-bottom:10px;cursor:pointer;">
                 <input type="checkbox" id="setting-sound" />
-                Enable RPG UI sound effects &amp; fanfares
+                <span data-i18n="cfg.enableSound">Enable RPG UI sound effects &amp; fanfares</span>
               </label>
               <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
                 <label style="display:flex;align-items:center;gap:8px;font-size:12.5px;cursor:pointer;">
                   <input type="checkbox" id="setting-reminder" />
-                  Daily check-in reminder at
+                  <span data-i18n="cfg.dailyReminder">Daily check-in reminder at</span>
                 </label>
                 <input type="time" id="setting-reminder-time" class="form-input" value="20:00" style="width:120px;padding:5px 8px;" />
-                <button type="button" class="btn btn-sm btn-gold" id="btn-save-reminder">Save Reminder</button>
+                <button type="button" class="btn btn-sm btn-gold" id="btn-save-reminder" data-i18n="btn.saveReminder">Save Reminder</button>
               </div>
             </div>
           </div>
 
           <div class="card card-danger">
             <div class="card-header">
-              <span class="card-title">Decay &amp; Reset</span>
+              <span class="card-title" data-i18n="card.decayReset">Decay &amp; Reset</span>
             </div>
             <div class="form-group">
               <label style="display:flex;align-items:center;gap:8px;font-size:13px;margin-bottom:12px;cursor:pointer;">
                 <input type="checkbox" id="setting-auto-decay" />
-                Automatically deduct XP when an ability is neglected past its grace period
+                <span data-i18n="cfg.autoDecay">Automatically deduct XP when an ability is neglected past its grace period</span>
               </label>
-              <label class="form-label">Inactivity Grace Period (Days per Ability)</label>
+              <label class="form-label" data-i18n="cfg.gracePeriod">Inactivity Grace Period (Days per Ability)</label>
               <div class="form-row" id="grace-days-grid" style="grid-template-columns:repeat(5,1fr);"></div>
             </div>
             <div style="padding-top:12px;border-top:1px solid var(--border-subtle);display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
-              <span style="font-size:12px;color:var(--text-muted);">Want to start over from Level 1 / Rank 1?</span>
-              <button type="button" class="btn btn-sm btn-danger" id="btn-fresh-start">Reset &amp; Re-run Setup</button>
+              <span style="font-size:12px;color:var(--text-muted);" data-i18n="cfg.freshPrompt">Want to start over from Level 1 / Rank 1?</span>
+              <button type="button" class="btn btn-sm btn-danger" id="btn-fresh-start" data-i18n="btn.freshStart">Reset &amp; Re-run Setup</button>
             </div>
           </div>
         </div>
@@ -431,23 +438,23 @@
         <div class="column">
           <div class="card card-silver">
             <div class="card-header">
-              <span class="card-title">Health Connect (Samsung Health, Scale &amp; Hevy)</span>
-              <span id="hc-status-label" style="font-size:10.5px;color:var(--text-muted);font-family:monospace;">Checking...</span>
+              <span class="card-title" data-i18n="card.hc">Health Connect (Samsung Health, Scale &amp; Hevy)</span>
+              <span id="hc-status-label" style="font-size:10.5px;color:var(--text-muted);font-family:var(--font-mono);">Checking...</span>
             </div>
             <p class="config-note">
               On the Android APK, syncs <strong>Samsung Health</strong> (deduplicated Steps — never double-counted — plus Running/Cardio distance &amp; pace), your <strong>bioimpedance scale</strong> (Weight, Body Fat %, Lean Mass), <strong>Hevy workouts</strong>, and <strong>Sleep</strong> (7h+ = +10% XP buff).
             </p>
             <div style="display:flex;gap:8px;flex-wrap:wrap;">
-              <button type="button" class="btn btn-gold" id="btn-hc-connect">Connect Health Connect</button>
-              <button type="button" class="btn btn-primary" id="btn-hc-sync">↻ Sync Now</button>
-              <button type="button" class="btn btn-sm" id="btn-hc-simulate" title="Preview how scale + Hevy sync works">Test Sync</button>
-              <button type="button" class="btn btn-sm btn-danger" id="btn-hc-disconnect">Disconnect</button>
+              <button type="button" class="btn btn-gold" id="btn-hc-connect" data-i18n="btn.hcConnect">Connect Health Connect</button>
+              <button type="button" class="btn btn-primary" id="btn-hc-sync" data-i18n="btn.hcSync">Sync Now</button>
+              <button type="button" class="btn btn-sm" id="btn-hc-simulate" title="Preview how scale + Hevy sync works" data-i18n="btn.hcSim">Test Sync</button>
+              <button type="button" class="btn btn-sm btn-danger" id="btn-hc-disconnect" data-i18n="btn.hcDisconnect">Disconnect</button>
             </div>
           </div>
 
           <div class="card">
             <div class="card-header">
-              <span class="card-title">Backup &amp; Multi-Device Sync (Optional)</span>
+              <span class="card-title" data-i18n="card.backup">Backup &amp; Multi-Device Sync (Optional)</span>
               <span id="last-backup-label" style="font-size:10.5px;color:var(--text-muted);font-family:monospace;">No backup yet</span>
             </div>
             <p class="config-note">
@@ -1149,7 +1156,7 @@
   <div class="modal-backdrop" id="modal-auto-plan">
     <div class="modal" style="max-width:540px;">
       <div class="modal-header">
-        <span class="modal-title">Weakest-Stat Weekly Auto-Planner</span>
+        <span class="modal-title" data-i18n="modal.autoPlan">Weakest-Stat Weekly Auto-Planner</span>
         <button class="modal-close" data-close-modal>&times;</button>
       </div>
       <p class="config-note" id="auto-plan-summary">
@@ -1157,8 +1164,8 @@
       </p>
       <div id="auto-plan-list" class="skills-list" style="margin-bottom:14px;"></div>
       <div class="modal-footer">
-        <button type="button" class="btn" data-close-modal>Close</button>
-        <button type="button" class="btn btn-gold" id="btn-auto-plan-add-all">+ Add All Suggested</button>
+        <button type="button" class="btn" data-close-modal data-i18n="btn.close">Close</button>
+        <button type="button" class="btn btn-gold" id="btn-auto-plan-add-all" data-i18n="btn.addAllSuggested">+ Add All Suggested</button>
       </div>
     </div>
   </div>
@@ -1167,12 +1174,12 @@
   <div class="modal-backdrop" id="modal-confirm">
     <div class="modal" style="max-width:420px;">
       <div class="modal-header">
-        <span class="modal-title" id="confirm-title">Confirm Action</span>
+        <span class="modal-title" id="confirm-title" data-i18n="modal.confirm">Confirm Action</span>
         <button class="modal-close" data-close-modal>&times;</button>
       </div>
       <p class="config-note" id="confirm-message" style="margin-bottom:16px;"></p>
       <div class="modal-footer">
-        <button type="button" class="btn" id="btn-confirm-cancel" data-close-modal>Cancel</button>
+        <button type="button" class="btn" id="btn-confirm-cancel" data-close-modal data-i18n="btn.cancel">Cancel</button>
         <button type="button" class="btn btn-danger" id="btn-confirm-ok">Confirm</button>
       </div>
     </div>
@@ -1182,7 +1189,7 @@
   <div class="modal-backdrop" id="modal-mobile-more">
     <div class="modal" style="max-width:420px;">
       <div class="modal-header">
-        <span class="modal-title">More Destinations</span>
+        <span class="modal-title" data-i18n="more.title">More Destinations</span>
         <button class="modal-close" data-close-modal>&times;</button>
       </div>
       <div class="more-sheet-grid" id="more-sheet-grid"></div>
@@ -1195,27 +1202,27 @@
   <!-- MOBILE FLOATING ACTION BUTTON (SPEED-DIAL) -->
   <div class="mobile-fab-wrap" id="mobile-fab-wrap">
     <div class="mobile-fab-menu" id="mobile-fab-menu">
-      <button type="button" class="fab-item" data-fab-action="task"><span class="fab-label">New Task</span><span class="fab-icon-circle" data-fab-icon="plus"></span></button>
-      <button type="button" class="fab-item" data-fab-action="quicklog"><span class="fab-label">Quick Log</span><span class="fab-icon-circle" data-fab-icon="bolt"></span></button>
-      <button type="button" class="fab-item" data-fab-action="focus"><span class="fab-label">Focus Timer</span><span class="fab-icon-circle" data-fab-icon="timer"></span></button>
-      <button type="button" class="fab-item fab-danger" data-fab-action="penalty"><span class="fab-label">Setback</span><span class="fab-icon-circle" data-fab-icon="alert"></span></button>
+      <button type="button" class="fab-item" data-fab-action="task"><span class="fab-label" data-i18n="fab.newTask">New Task</span><span class="fab-icon-circle" data-fab-icon="plus"></span></button>
+      <button type="button" class="fab-item" data-fab-action="quicklog"><span class="fab-label" data-i18n="fab.quickLog">Quick Log</span><span class="fab-icon-circle" data-fab-icon="bolt"></span></button>
+      <button type="button" class="fab-item" data-fab-action="focus"><span class="fab-label" data-i18n="fab.focus">Focus Timer</span><span class="fab-icon-circle" data-fab-icon="timer"></span></button>
+      <button type="button" class="fab-item fab-danger" data-fab-action="penalty"><span class="fab-label" data-i18n="fab.setback">Setback</span><span class="fab-icon-circle" data-fab-icon="alert"></span></button>
     </div>
     <button type="button" class="mobile-fab-main" id="btn-mobile-fab" aria-label="Quick Actions"></button>
   </div>
 
   <!-- FIXED MOBILE BOTTOM NAVIGATION BAR (THUMB ZONE) -->
   <nav class="mobile-bottom-nav" id="mobile-bottom-nav" aria-label="Mobile navigation">
-    <button type="button" class="bnav-btn active" data-bnav="status"><span class="bnav-ic" data-bnav-icon="home"></span><span>Status</span></button>
-    <button type="button" class="bnav-btn" data-bnav="bosses"><span class="bnav-ic" data-bnav-icon="sword"></span><span>Bosses</span></button>
-    <button type="button" class="bnav-btn" data-bnav="stats"><span class="bnav-ic" data-bnav-icon="chart"></span><span>Stats</span></button>
-    <button type="button" class="bnav-btn" data-bnav="more"><span class="bnav-ic" data-bnav-icon="grid"></span><span>More</span></button>
+    <button type="button" class="bnav-btn active" data-bnav="status"><span class="bnav-ic" data-bnav-icon="home"></span><span data-i18n="bnav.status">Status</span></button>
+    <button type="button" class="bnav-btn" data-bnav="bosses"><span class="bnav-ic" data-bnav-icon="sword"></span><span data-i18n="bnav.bosses">Bosses</span></button>
+    <button type="button" class="bnav-btn" data-bnav="stats"><span class="bnav-ic" data-bnav-icon="chart"></span><span data-i18n="bnav.stats">Stats</span></button>
+    <button type="button" class="bnav-btn" data-bnav="more"><span class="bnav-ic" data-bnav-icon="grid"></span><span data-i18n="bnav.more">More</span></button>
   </nav>
 
   <!-- FLOATING FOCUS TIMER BAR -->
   <div class="timer-float" id="timer-float">
     <span class="timer-clock" id="timer-float-clock">25:00</span>
     <span id="timer-float-label" style="font-size:11.5px;font-weight:700;max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">Deep Focus</span>
-    <button class="btn btn-sm btn-gold" id="btn-float-open">Open</button>
+    <button class="btn btn-sm btn-gold" id="btn-float-open" data-i18n="btn.open">Open</button>
   </div>
 
   <!-- CUT-IN ANIMATION BANNER -->
@@ -1232,6 +1239,6 @@
 
   <div class="toast-container" id="toast-container"></div>
 
-  <script type="module" src="./js/app.js?v=11"></script>
+  <script type="module" src="./js/app.js?v=12"></script>
 </body>
 </html>

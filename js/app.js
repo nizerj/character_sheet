@@ -55,6 +55,15 @@ import {
   hydrateStaticIcons,
 } from './ui.js';
 import { icon } from './icons.js';
+import {
+  setLanguage,
+  saveLanguagePref,
+  t,
+  getSurfaceLabel,
+  getAccentLabel,
+  getDifficultyLabel,
+  getAbilityShort,
+} from './i18n.js';
 import { addShopItem, deleteShopItem, redeemShopItem } from './shop.js';
 import { generateDailyBounties, claimBounty } from './bounties.js';
 import { exportCharacterCardPng } from './cardExport.js';
@@ -134,6 +143,7 @@ let wizPhotoDataUrl = null;
 let wizSkills = [];
 
 setAudioMuted(state.settings?.soundEnabled === false);
+setLanguage(state.settings?.language || 'en');
 
 // Haptic feedback (Android Capacitor Haptics or Web Vibration API)
 function haptic(kind = 'light') {
@@ -207,11 +217,11 @@ function openTaskPopover(taskId, anchorEl) {
   if (!task) return;
   const pop = document.getElementById('action-popover');
   pop.innerHTML = `
-    <button type="button" class="popover-item" data-pin-task="${task.id}">${icon('pin', 14)} ${task.pinned ? 'Unpin Priority' : 'Pin Top Priority'}</button>
-    <button type="button" class="popover-item" data-edit-task="${task.id}">${icon('edit', 14)} Edit Task</button>
-    <button type="button" class="popover-item" data-move-task="${task.id}|-1">${icon('arrowUp', 14)} Move Up</button>
-    <button type="button" class="popover-item" data-move-task="${task.id}|1">${icon('arrowDown', 14)} Move Down</button>
-    <button type="button" class="popover-item danger" data-delete-task="${task.id}">${icon('trash', 14)} Delete Task</button>
+    <button type="button" class="popover-item" data-pin-task="${task.id}">${icon('pin', 14)} ${task.pinned ? t('pop.unpin') : t('pop.pin')}</button>
+    <button type="button" class="popover-item" data-edit-task="${task.id}">${icon('edit', 14)} ${t('pop.editTask')}</button>
+    <button type="button" class="popover-item" data-move-task="${task.id}|-1">${icon('arrowUp', 14)} ${t('pop.moveUp')}</button>
+    <button type="button" class="popover-item" data-move-task="${task.id}|1">${icon('arrowDown', 14)} ${t('pop.moveDown')}</button>
+    <button type="button" class="popover-item danger" data-delete-task="${task.id}">${icon('trash', 14)} ${t('pop.deleteTask')}</button>
   `;
   positionPopover(pop, anchorEl);
 }
@@ -221,8 +231,8 @@ function openSkillPopover(skillId, anchorEl) {
   if (!sk) return;
   const pop = document.getElementById('action-popover');
   pop.innerHTML = `
-    <button type="button" class="popover-item" data-pop-edit-skill="${sk.id}">${icon('edit', 14)} Edit Skill &amp; Keywords</button>
-    <button type="button" class="popover-item danger" data-delete-skill="${sk.id}">${icon('trash', 14)} Remove Skill</button>
+    <button type="button" class="popover-item" data-pop-edit-skill="${sk.id}">${icon('edit', 14)} ${t('pop.editSkill')}</button>
+    <button type="button" class="popover-item danger" data-delete-skill="${sk.id}">${icon('trash', 14)} ${t('pop.removeSkill')}</button>
   `;
   positionPopover(pop, anchorEl);
 }
@@ -243,10 +253,10 @@ function renderMoreSheet() {
   const grid = document.getElementById('more-sheet-grid');
   if (!grid) return;
   const items = [
-    { page: 'shop', label: 'Reward Shop', ic: 'shop' },
-    { page: 'trophies', label: 'Trophies', ic: 'trophy' },
-    { page: 'config', label: 'Settings', ic: 'sliders' },
-    { page: 'tutorial', label: 'Guide', ic: 'help' },
+    { page: 'shop', label: t('more.shop'), ic: 'shop' },
+    { page: 'trophies', label: t('more.trophies'), ic: 'trophy' },
+    { page: 'config', label: t('more.config'), ic: 'sliders' },
+    { page: 'tutorial', label: t('more.guide'), ic: 'help' },
   ];
   grid.innerHTML = items
     .map(
@@ -283,6 +293,7 @@ function closeAllModals() {
 function refreshCurrentView() {
   const scrollY = window.scrollY;
   setAudioMuted(state.settings?.soundEnabled === false);
+setLanguage(state.settings?.language || 'en');
   renderApp(state, activeTrackerTab, {
     briefingExpanded,
     selectedRadarAbility,
@@ -782,17 +793,21 @@ function toHex(val, fallback) {
 }
 
 function populateConfigPage() {
-  document.getElementById('theme-grid').innerHTML = THEMES.map(t => {
-    const active = state.settings.theme === t.id ? 'active' : '';
-    const swatches = t.swatches.map(c => `<span class="swatch" style="background:${c}"></span>`).join('');
-    const modeTag = `<span class="theme-mode-pill ${t.mode === 'light' ? 'light' : ''}">${t.mode === 'light' ? 'Light' : 'Dark'}</span>`;
+  const curLang = state.settings.language || 'en';
+  document.getElementById('btn-lang-en')?.classList.toggle('active', curLang === 'en');
+  document.getElementById('btn-lang-pt')?.classList.toggle('active', curLang === 'pt');
+
+  document.getElementById('theme-grid').innerHTML = THEMES.map(tItem => {
+    const active = state.settings.theme === tItem.id ? 'active' : '';
+    const swatches = tItem.swatches.map(c => `<span class="swatch" style="background:${c}"></span>`).join('');
+    const modeTag = `<span class="theme-mode-pill ${tItem.mode === 'light' ? 'light' : ''}">${tItem.mode === 'light' ? t('cfg.light') : t('cfg.dark')}</span>`;
     return `
-      <button type="button" class="theme-choice ${active}" data-theme-pick="${t.id}">
+      <button type="button" class="theme-choice ${active}" data-theme-pick="${tItem.id}">
         <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:4px;">
-          <div class="t-name" style="margin:0;">${t.name}</div>
+          <div class="t-name" style="margin:0;">${tItem.name}</div>
           ${modeTag}
         </div>
-        <div class="t-desc">${t.desc}</div>
+        <div class="t-desc">${tItem.desc}</div>
         <div class="swatch-row">${swatches}</div>
       </button>
     `;
@@ -802,7 +817,7 @@ function populateConfigPage() {
   if (surfEl) {
     const curSurf = state.settings.surfaceStyle || 'glass';
     surfEl.innerHTML = SURFACE_STYLES.map(
-      s => `<button type="button" class="chip-option ${curSurf === s.id ? 'selected' : ''}" data-surface-pick="${s.id}">${s.label}</button>`
+      s => `<button type="button" class="chip-option ${curSurf === s.id ? 'selected' : ''}" data-surface-pick="${s.id}">${getSurfaceLabel(s.id)}</button>`
     ).join('');
   }
 
@@ -812,7 +827,7 @@ function populateConfigPage() {
     accEl.innerHTML = ACCENT_PRESETS.map(p => {
       const isSel = p.primary.toLowerCase() === curP;
       const dot = p.primary ? `<span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${p.primary};margin-right:5px;"></span>` : '';
-      return `<button type="button" class="chip-option ${isSel ? 'selected-gold' : ''}" data-accent-preset="${p.id}">${dot}${p.label}</button>`;
+      return `<button type="button" class="chip-option ${isSel ? 'selected-gold' : ''}" data-accent-preset="${p.id}">${dot}${getAccentLabel(p.id)}</button>`;
     }).join('');
   }
 
@@ -936,6 +951,20 @@ function bindEvents() {
   }
   document.getElementById('sticky-gold')?.addEventListener('click', () => switchPage('shop'));
 
+  // Language selector (English / Português)
+  const applyLang = lang => {
+    state.settings.language = lang;
+    saveLanguagePref(lang);
+    setLanguage(lang);
+    saveState(state);
+    haptic('light');
+    sfx.click();
+    refreshCurrentView();
+    showToast(t('toast.langSwitched'));
+  };
+  document.getElementById('btn-lang-en')?.addEventListener('click', () => applyLang('en'));
+  document.getElementById('btn-lang-pt')?.addEventListener('click', () => applyLang('pt'));
+
   // Density & Reduced Motion controls (CONFIG)
   document.getElementById('btn-density-comfortable')?.addEventListener('click', () => {
     state.settings.density = 'comfortable';
@@ -1018,17 +1047,17 @@ function bindEvents() {
     }
     const effectiveDiffId = qlDiffOverride || parsed.difficultyId;
     const diff = DIFFICULTIES.find(d => d.id === effectiveDiffId) || DIFFICULTIES[1];
-    const absText = parsed.abilityIds.map(id => ABILITIES.find(a => a.id === id)?.short || id).join(', ');
+    const absText = parsed.abilityIds.map(id => getAbilityShort(id)).join(', ');
     const skText = parsed.skillIds
       .map(id => state.skills.find(s => s.id === id)?.name)
       .filter(Boolean)
       .join(', ');
     qlPreview.style.display = 'flex';
     qlPreview.innerHTML = `
-      <button type="button" class="tag ${diff.tagClass} ql-chip-btn" id="btn-ql-cycle-diff" title="Click to change difficulty">${diff.label} (+${diff.xp} XP)</button>
+      <button type="button" class="tag ${diff.tagClass} ql-chip-btn" id="btn-ql-cycle-diff" title="Click to change difficulty">${getDifficultyLabel(diff.id)} (+${diff.xp} XP)</button>
       <span class="tag tag-stat">+${escapeHtml(absText)}</span>
       ${skText ? `<span class="tag tag-skill">+${escapeHtml(skText)}</span>` : ''}
-      <span style="margin-left:auto;font-size:10px;color:var(--text-muted);">Enter to log</span>
+      <span style="margin-left:auto;font-size:10px;color:var(--text-muted);">${t('ql.enterToLog')}</span>
     `;
   };
   qlInput.addEventListener('input', () => {
@@ -1304,7 +1333,7 @@ function bindEvents() {
     saveState(state);
     refreshCurrentView();
     if (next) sfx.click();
-    showToast(next ? 'Sound effects ON' : 'Sound effects muted');
+    showToast(next ? t('modal.soundOn') : t('modal.soundOff'));
   });
 
   document.querySelectorAll('[data-page]').forEach(btn => {
