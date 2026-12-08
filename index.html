@@ -9,8 +9,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=JetBrains+Mono:wght@600;800&family=Space+Grotesk:wght@600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./css/themes.css?v=12" />
-  <link rel="stylesheet" href="./css/style.css?v=12" />
+  <link rel="stylesheet" href="./css/themes.css?v=13" />
+  <link rel="stylesheet" href="./css/style.css?v=13" />
 </head>
 <body>
   <div class="bg-geometry" aria-hidden="true"></div>
@@ -594,7 +594,11 @@
         </div>
         <div class="form-group">
           <label class="form-label">Profile Photo (Optional — or keep pixel avatar)</label>
-          <input type="file" id="wiz-photo-input" accept="image/*" class="form-input" style="padding:6px;" />
+          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+            <input type="file" id="wiz-photo-input" accept="image/*" class="form-input" style="flex:1;padding:6px;min-width:150px;" />
+            <button type="button" class="btn btn-sm btn-gold" data-open-camera="wiz">Camera</button>
+            <input type="file" id="wiz-photo-camera" accept="image/*" capture="user" style="display:none;" />
+          </div>
           <label style="display:flex;align-items:center;gap:8px;margin-top:7px;font-size:12px;color:var(--text-muted);cursor:pointer;">
             <input type="checkbox" id="wiz-pixelate" />
             Apply retro pixel-art filter to photo
@@ -809,9 +813,11 @@
         </div>
         <div class="form-group">
           <label class="form-label">Skill Icon (Uses Ability Pixel Badge by Default, or Upload Custom Image)</label>
-          <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
+          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
             <img id="skill-icon-preview-img" src="./assets/skills/productivity.png" alt="" style="width:40px;height:40px;image-rendering:pixelated;border:1.5px solid var(--accent-gold);object-fit:cover;flex-shrink:0;" />
-            <input type="file" id="skill-icon-file" accept="image/*" class="form-input" style="flex:1;padding:6px;min-width:160px;" />
+            <input type="file" id="skill-icon-file" accept="image/*" class="form-input" style="flex:1;padding:6px;min-width:140px;" />
+            <button type="button" class="btn btn-sm btn-gold" data-open-camera="skill">Camera</button>
+            <input type="file" id="skill-icon-camera" accept="image/*" capture="environment" style="display:none;" />
             <button type="button" class="btn btn-sm" id="btn-clear-skill-img">Use Ability Icon</button>
           </div>
         </div>
@@ -887,8 +893,10 @@
         </div>
         <div class="form-group">
           <label class="form-label">Profile Picture</label>
-          <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
-            <input type="file" id="prof-photo-input" accept="image/*" class="form-input" style="flex:1;padding:6px;" />
+          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+            <input type="file" id="prof-photo-input" accept="image/*" class="form-input" style="flex:1;padding:6px;min-width:140px;" />
+            <button type="button" class="btn btn-sm btn-gold" data-open-camera="profile">Camera</button>
+            <input type="file" id="prof-photo-camera" accept="image/*" capture="user" style="display:none;" />
             <button type="button" class="btn btn-sm" id="btn-reset-avatar">Pixel Avatar</button>
           </div>
           <label style="display:flex;align-items:center;gap:8px;margin-top:8px;font-size:12px;color:var(--text-muted);cursor:pointer;">
@@ -1196,6 +1204,26 @@
     </div>
   </div>
 
+  <!-- MODAL: LIVE IN-APP CAMERA (WEBCAM / WEBVIEW GETUSERMEDIA FALLBACK) -->
+  <div class="modal-backdrop" id="modal-live-camera">
+    <div class="modal" style="max-width:460px;">
+      <div class="modal-header">
+        <span class="modal-title" id="live-cam-title">Live Camera</span>
+        <button class="modal-close" id="btn-live-cam-close">&times;</button>
+      </div>
+      <div style="position:relative;width:100%;aspect-ratio:1/1;background:#05060b;border-radius:10px;overflow:hidden;border:1px solid var(--border-subtle);margin-bottom:12px;">
+        <video id="live-cam-video" autoplay playsinline muted style="width:100%;height:100%;object-fit:cover;"></video>
+      </div>
+      <div class="modal-footer" style="justify-content:space-between;">
+        <button type="button" class="btn btn-sm" id="btn-live-cam-flip">Flip Camera</button>
+        <div style="display:flex;gap:8px;">
+          <button type="button" class="btn" id="btn-live-cam-cancel">Cancel</button>
+          <button type="button" class="btn btn-gold" id="btn-live-cam-snap">Capture Photo</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- FLOATING CONTEXT MENU FOR TASK / SKILL ACTIONS -->
   <div class="action-popover" id="action-popover" style="display:none;"></div>
 
@@ -1239,6 +1267,6 @@
 
   <div class="toast-container" id="toast-container"></div>
 
-  <script type="module" src="./js/app.js?v=12"></script>
+  <script type="module" src="./js/app.js?v=13"></script>
 </body>
 </html>

@@ -185,6 +185,9 @@ export function hydrateStaticIcons() {
   document.querySelectorAll('[data-bnav-icon]').forEach(el => {
     el.innerHTML = icon(el.dataset.bnavIcon, 19);
   });
+  document.querySelectorAll('[data-open-camera]').forEach(btn => {
+    btn.innerHTML = `${icon('camera', 13)}<span>${t('btn.camera') !== 'btn.camera' ? t('btn.camera') : 'Camera'}</span>`;
+  });
 }
 
 function renderMoonGlyphs(stars) {

@@ -283,6 +283,11 @@ function openModal(id) {
 
 function closeAllModals() {
   closeActionPopover();
+  const vid = document.getElementById('live-cam-video');
+  if (vid && vid.srcObject) {
+    try { vid.srcObject.getTracks().forEach(tr => tr.stop()); } catch {}
+    vid.srcObject = null;
+  }
   document.querySelectorAll('.modal-backdrop.open').forEach(el => {
     if (el.id === 'modal-setup' && !state.setupCompleted) return;
     el.classList.remove('open');
@@ -1357,6 +1362,10 @@ function bindEvents() {
   document.querySelectorAll('.modal-backdrop').forEach(backdrop => {
     backdrop.addEventListener('click', e => {
       if (e.target === backdrop) {
+        if (backdrop.id === 'modal-live-camera') {
+          document.getElementById('btn-live-cam-close')?.click();
+          return;
+        }
         closeAllModals();
         updateTimerUI(getTimerState());
       }
@@ -2298,8 +2307,7 @@ function bindEvents() {
   });
 
   // Profile Photo Upload & Save
-  document.getElementById('prof-photo-input').addEventListener('change', async e => {
-    const file = e.target.files?.[0];
+  const handleProfilePhotoFile = async file => {
     if (!file) return;
     try {
       pendingAvatarDataUrl = await compressImageFile(file);
@@ -2307,7 +2315,120 @@ function bindEvents() {
     } catch {
       showToast('Could not read image.', 'danger');
     }
+  };
+  document.getElementById('prof-photo-input').addEventListener('change', e => handleProfilePhotoFile(e.target.files?.[0]));
+  document.getElementById('prof-photo-camera').addEventListener('change', e => handleProfilePhotoFile(e.target.files?.[0]));
+  document.getElementById('wiz-photo-camera').addEventListener('change', async e => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      wizPhotoDataUrl = await compressImageFile(file);
+      showToast('Photo captured!');
+    } catch {
+      showToast('Could not read photo.', 'danger');
+    }
   });
+  document.getElementById('skill-icon-camera').addEventListener('change', async e => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      pendingSkillImage = await compressImageFile(file, 64, 0.72);
+      renderSkillImgPreview(pendingSkillImage);
+    } catch {
+      showToast('Could not read icon image.', 'danger');
+    }
+  });
+
+  // Live In-App Camera Controller (with automatic fallback to Native Android Camera Intent)
+  let liveCamStream = null;
+  let liveCamTarget = 'profile';
+  let liveCamFacing = 'user';
+
+  function stopLiveCamera() {
+    if (liveCamStream) {
+      liveCamStream.getTracks().forEach(tr => tr.stop());
+      liveCamStream = null;
+    }
+    const vid = document.getElementById('live-cam-video');
+    if (vid) vid.srcObject = null;
+    document.getElementById('modal-live-camera')?.classList.remove('open');
+    syncBodyModalState();
+  }
+
+  async function startLiveCamera(target, facing = 'user') {
+    liveCamTarget = target;
+    liveCamFacing = facing;
+    const fallbackInputId =
+      target === 'wiz' ? 'wiz-photo-camera' : target === 'skill' ? 'skill-icon-camera' : 'prof-photo-camera';
+
+    if (!navigator.mediaDevices?.getUserMedia) {
+      document.getElementById(fallbackInputId)?.click();
+      return;
+    }
+    try {
+      if (liveCamStream) {
+        liveCamStream.getTracks().forEach(tr => tr.stop());
+        liveCamStream = null;
+      }
+      liveCamStream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: { ideal: facing }, width: { ideal: 720 }, height: { ideal: 720 } },
+        audio: false,
+      });
+      const vid = document.getElementById('live-cam-video');
+      vid.srcObject = liveCamStream;
+      await vid.play().catch(() => {});
+      document.getElementById('modal-live-camera').classList.add('open');
+      syncBodyModalState();
+    } catch {
+      // Fallback cleanly to Android native camera capture intent if getUserMedia is blocked/unavailable
+      stopLiveCamera();
+      document.getElementById(fallbackInputId)?.click();
+    }
+  }
+
+  document.querySelectorAll('[data-open-camera]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const target = btn.dataset.openCamera;
+      startLiveCamera(target, target === 'skill' ? 'environment' : 'user');
+    });
+  });
+
+  document.getElementById('btn-live-cam-close')?.addEventListener('click', stopLiveCamera);
+  document.getElementById('btn-live-cam-cancel')?.addEventListener('click', stopLiveCamera);
+  document.getElementById('btn-live-cam-flip')?.addEventListener('click', () => {
+    startLiveCamera(liveCamTarget, liveCamFacing === 'user' ? 'environment' : 'user');
+  });
+  document.getElementById('btn-live-cam-snap')?.addEventListener('click', () => {
+    const vid = document.getElementById('live-cam-video');
+    if (!vid || !vid.videoWidth || !vid.videoHeight) return;
+    const size = liveCamTarget === 'skill' ? 64 : 320;
+    const quality = liveCamTarget === 'skill' ? 0.75 : 0.85;
+    const canvas = document.createElement('canvas');
+    canvas.width = size;
+    canvas.height = size;
+    const vw = vid.videoWidth;
+    const vh = vid.videoHeight;
+    const side = Math.min(vw, vh);
+    const sx = (vw - side) / 2;
+    const sy = (vh - side) / 2;
+    canvas.getContext('2d').drawImage(vid, sx, sy, side, side, 0, 0, size, size);
+    const dataUrl = canvas.toDataURL('image/jpeg', quality);
+
+    if (liveCamTarget === 'wiz') {
+      wizPhotoDataUrl = dataUrl;
+      showToast('Photo captured!');
+    } else if (liveCamTarget === 'skill') {
+      pendingSkillImage = dataUrl;
+      renderSkillImgPreview(pendingSkillImage);
+      showToast('Skill icon captured!');
+    } else {
+      pendingAvatarDataUrl = dataUrl;
+      showToast('Photo captured — click Save to apply!');
+    }
+    haptic('medium');
+    stopLiveCamera();
+  });
+
   document.getElementById('btn-reset-avatar').addEventListener('click', () => {
     pendingAvatarDataUrl = null;
     showToast('Switched to Pixel Avatar — click Save to apply.');
