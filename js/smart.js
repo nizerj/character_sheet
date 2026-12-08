@@ -748,20 +748,35 @@ export function checkAndUpdatePersonalRecords(state, event = {}) {
   const today = todayKey();
   const broken = [];
 
-  const updateHigher = (key, val, meta, labelFn) => {
+  const updateHigher = (key, val, meta, labelFn, periodKey = null) => {
     if (!val || val <= 0) return;
     const prev = pr[key];
     if (!prev) {
-      pr[key] = { value: val, ...meta };
+      pr[key] = periodKey ? { value: val, ...meta, lastRewardedPeriod: periodKey } : { value: val, ...meta };
     } else if (val > prev.value) {
-      pr[key] = { value: val, ...meta };
-      broken.push({ key, label: labelFn(val), prevValue: prev.value, newValue: val });
+      const samePeriod =
+        periodKey &&
+        (prev.lastRewardedPeriod === periodKey ||
+          prev.date === periodKey ||
+          prev.weekStart === periodKey);
+
+      pr[key] = periodKey ? { value: val, ...meta, lastRewardedPeriod: periodKey } : { value: val, ...meta };
+      if (!samePeriod) {
+        broken.push({ key, label: labelFn(val), prevValue: prev.value, newValue: val });
+      }
     }
   };
 
-  // Steps PR
+  // Steps PR (cumulative per day -> updates live value, awards PR bonus at most ONCE per new record day!)
   if (event.steps && event.steps >= 1000) {
-    updateHigher('bestSteps', Math.round(event.steps), { date: today }, v => `Best Steps: ${v.toLocaleString()}`);
+    const stepDay = event.date || today;
+    updateHigher(
+      'bestSteps',
+      Math.round(event.steps),
+      { date: stepDay },
+      v => `Best Steps: ${v.toLocaleString()}`,
+      stepDay
+    );
   }
 
   // Running Distance & Fastest Pace PR
@@ -821,10 +836,10 @@ export function checkAndUpdatePersonalRecords(state, event = {}) {
       if (d >= wkStart && d <= today) weekXp += log.baseXp || 0;
     }
     if (dayXp >= 50) {
-      updateHigher('bestDayXp', dayXp, { date: today }, v => `Best Day XP: +${v} XP`);
+      updateHigher('bestDayXp', dayXp, { date: today }, v => `Best Day XP: +${v} XP`, today);
     }
     if (weekXp >= 150) {
-      updateHigher('bestWeekXp', weekXp, { weekStart: wkStart }, v => `Best Week XP: +${v} XP`);
+      updateHigher('bestWeekXp', weekXp, { weekStart: wkStart }, v => `Best Week XP: +${v} XP`, wkStart);
     }
   }
 
