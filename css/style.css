@@ -1199,9 +1199,11 @@ html, body {
   flex-direction: column;
   gap: 10px;
   z-index: 2000;
+  pointer-events: none;
 }
 
 .toast {
+  pointer-events: auto;
   background: var(--bg-card-elevated);
   border: 2px solid var(--accent-gold);
   box-shadow: 5px 5px 0 rgba(0, 0, 0, 0.7);
@@ -2766,7 +2768,7 @@ html, body {
 
 @media (max-width: 780px) {
   .app-container {
-    padding: 12px 12px 96px;
+    padding: 12px 12px calc(150px + env(safe-area-inset-bottom, 0px));
     gap: 12px;
   }
 
@@ -2856,6 +2858,10 @@ html, body {
     right: 16px;
     bottom: calc(74px + env(safe-area-inset-bottom, 0px));
     z-index: 650;
+    pointer-events: none;
+  }
+  .mobile-fab-wrap.open {
+    pointer-events: auto;
   }
   .mobile-fab-main {
     width: 52px;
@@ -2869,6 +2875,7 @@ html, body {
     align-items: center;
     justify-content: center;
     cursor: pointer;
+    pointer-events: auto;
     transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), background 0.16s ease;
   }
   .mobile-fab-wrap.open .mobile-fab-main {
@@ -2881,12 +2888,14 @@ html, body {
     align-items: flex-end;
     gap: 8px;
     opacity: 0;
+    visibility: hidden;
     pointer-events: none;
     transform: translateY(12px) scale(0.92);
-    transition: all 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+    transition: opacity 0.2s cubic-bezier(0.22, 1, 0.36, 1), transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), visibility 0.2s ease;
   }
   .mobile-fab-wrap.open .mobile-fab-menu {
     opacity: 1;
+    visibility: visible;
     pointer-events: auto;
     transform: translateY(0) scale(1);
   }

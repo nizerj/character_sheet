@@ -1,4 +1,4 @@
-const CACHE_NAME = 'life-sheet-v15';
+const CACHE_NAME = 'life-sheet-v16';
 const CORE_ASSETS = [
   './',
   './index.html',
