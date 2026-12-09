@@ -39,3 +39,13 @@ jobs:
         with:
           name: life-sheet-android-apk
           path: android/app/build/outputs/apk/debug/app-debug.apk
+
+      - name: Sync APK to Google Drive (replaces existing life-sheet.apk)
+        env:
+          GDRIVE_FILE_ID: 19_NGNuRRvsfSsgyPFPq3ngQCSv7KjAGR
+          APK_PATH: android/app/build/outputs/apk/debug/app-debug.apk
+          GDRIVE_CLIENT_ID: ${{ secrets.GDRIVE_CLIENT_ID }}
+          GDRIVE_CLIENT_SECRET: ${{ secrets.GDRIVE_CLIENT_SECRET }}
+          GDRIVE_REFRESH_TOKEN: ${{ secrets.GDRIVE_REFRESH_TOKEN }}
+          GDRIVE_SERVICE_ACCOUNT_JSON: ${{ secrets.GDRIVE_SERVICE_ACCOUNT_JSON }}
+        run: node .github/scripts/upload-apk-drive.mjs
